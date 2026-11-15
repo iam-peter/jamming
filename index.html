@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jamming</title>
+  <meta name="description" content="An interactive guitar book: notes, chords and what fits – explained without music theory.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Apply the saved page size before anything is drawn, so the page doesn't jump
+    try {
+      const s = JSON.parse(localStorage.getItem('jamming.v1') || '{}').uiScale;
+      if (s) document.documentElement.style.setProperty('--ui-scale', s / 100);
+    } catch (e) { /* no saved size */ }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">♪</span>
+      <div><b>Jamming</b><small>notes · chords · what fits</small></div>
+    </div>
+    <div class="zoom" title="Make everything bigger or smaller">
+      <label for="ui-scale">Size</label>
+      <input type="range" id="ui-scale" min="60" max="160" step="5" value="100">
+      <output id="ui-scale-val" for="ui-scale">100%</output>
+      <button data-act="ui-scale-reset" aria-label="Reset size to 100%" title="Back to 100%">↺</button>
+    </div>
+  </header>
+  <!-- The navigation gets its own bar that stays pinned at the top while scrolling -->
+  <div class="navbar">
+    <nav class="tabs" aria-label="Sections">
+      <button data-act="view" data-v="jam">Jam</button>
+      <button data-act="view" data-v="tabs">Tabs &amp; Licks</button>
+      <button data-act="view" data-v="chords">All Chords</button>
+      <button data-act="view" data-v="circle">Circle of Fifths</button>
+      <button data-act="view" data-v="learn">Theory, simply</button>
+    </nav>
+  </div>
+
+  <main>
+    <!-- ================= JAM ================= -->
+    <section id="view-jam" class="view">
+      <div class="genres" id="genres"></div>
+      <div class="panel settings" id="settings"></div>
+
+      <div class="jam-main">
+        <div class="panel now" id="now"></div>
+        <div class="panel" id="progression"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Fretboard <small id="fb-sub"></small></h2>
+          <div class="fb-controls" id="fb-controls"></div>
+        </div>
+        <div class="fb-wrap" id="fretboard"></div>
+        <div class="legend" id="fb-legend"></div>
+      </div>
+
+      <div class="panel" id="rhythm"></div>
+      <div class="panel" id="lead"></div>
+    </section>
+
+    <!-- ================= TABS ================= -->
+    <section id="view-tabs" class="view">
+      <div class="panel intro">
+        <h2>Tabs &amp; Licks</h2>
+        <p>Tab = guitar notation without notes. Six lines are your six strings (the <b>top line is the thin high e string</b>),
+          numbers tell you which fret to press. <code>0</code> = open string, <code>x</code> = don’t play.</p>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>The chords of this jam <small id="tab-prog-sub"></small></h2></div>
+        <div id="tab-strum"></div>
+        <pre class="tab" id="tab-prog"></pre>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Scale box as tab <small id="tab-scale-sub"></small></h2><div id="tab-box-btns" class="seg"></div></div>
+        <p class="muted">Play it up and back down, one note after the other – the classic warm-up before soloing.</p>
+        <pre class="tab" id="tab-scale"></pre>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Licks to steal <small id="tab-licks-sub"></small></h2></div>
+        <div id="tab-licks" class="licks"></div>
+      </div>
+    </section>
+
+    <!-- ================= CHORDS ================= -->
+    <section id="view-chords" class="view">
+      <div class="panel intro">
+        <h2>All Chords</h2>
+        <p>Use <b>‹ ›</b> under a diagram to see other ways to play the same chord.
+          Numbers in the dots = which finger (1 index, 2 middle, 3 ring, 4 pinky). <span class="dot-ex root"></span> = root note,
+          <b>×</b> = don’t play the string, <b>○</b> = play it open. The number left of the diagram is the fret it starts on.</p>
+      </div>
+      <div class="panel" id="library-controls"></div>
+      <div class="chord-grid" id="library"></div>
+    </section>
+
+    <!-- ================= CIRCLE ================= -->
+    <section id="view-circle" class="view">
+      <div class="panel intro">
+        <h2>Circle of Fifths</h2>
+        <p>A map of all keys. <b>Neighbours sound good together.</b> Click any key: the highlighted slice shows the
+          chords that belong to it – their “family”. Outer ring = major (happy) chords, inner ring = minor (sad) chords.</p>
+      </div>
+      <div class="circle-layout">
+        <div class="panel circle-panel" id="circle"></div>
+        <div class="panel" id="family"></div>
+      </div>
+      <div class="panel" id="builder"></div>
+    </section>
+
+    <!-- ================= LEARN ================= -->
+    <section id="view-learn" class="view">
+      <div class="learn">
+        <div class="panel lesson hero">
+          <h2>The 30-second version</h2>
+          <ol>
+            <li>Go to <b>Jam</b> and pick a style. You get a chord progression that fits it.</li>
+            <li><b>To play rhythm:</b> play the chords in order, each one for its bar, with the strum pattern shown. Step through them with <b>← →</b>.</li>
+            <li><b>To solo:</b> play any of the dots on the fretboard. <span class="pill orange">Orange</span> = home note, sounds “finished”.
+              <span class="pill blue">Blue</span> = safe notes. Notes with a <span class="pill ring">green ring</span> belong to the selected chord – extra sweet when that chord is played.</li>
+            <li>That’s it. Everything below is just the “why”.</li>
+          </ol>
+        </div>
+
+        <div class="panel lesson">
+          <h3>What is a key?</h3>
+          <p>A key is a <b>home base</b>. Songs in “A” keep coming back to the note A and the chord A – it feels like arriving home.
+            The key decides which notes and chords fit. Change the key in Jam and everything (chords, dots, tabs) moves along automatically.</p>
+        </div>
+
+        <div class="panel lesson">
+          <h3>Roman numerals (I, IV, V, vi …)?</h3>
+          <p>They are chord <b>positions</b> instead of names. “I–IV–V” means 1st, 4th and 5th chord of the key – in G that’s G, C, D; in A it’s A, D, E.
+            Big numeral = major chord, small numeral = minor chord. That’s how a progression works in every key.
+            In Jam every chord gets a <b>colour</b> by its position, so you can spot the pattern.</p>
+        </div>
+
+        <div class="panel lesson wide">
+          <h3>Major vs. minor</h3>
+          <p>Major chords sound <b>happy &amp; bright</b>, minor chords sound <b>sad &amp; soft</b>. The only difference is one note (the “third”), one fret apart.
+            Compare: in Am the dot on the B string moved one fret down.</p>
+          <div class="learn-chords" data-chords="9:,9:m"></div>
+        </div>
+
+        <div class="panel lesson wide">
+          <h3>Why do some chords sound good together?</h3>
+          <p>Chords that share notes blend well. The 7 chords in a key share lots of notes – that’s their <b>family</b>.
+            On the circle of fifths, family members sit right next to each other.</p>
+          <p>The most important ones: <b>I</b> (home), <b>IV</b> (moving away) and <b>V</b> (tension that wants to go home).
+            Thousands of songs use only these three. In G they are:</p>
+          <div class="learn-chords" data-chords="7:,0:,2:"></div>
+        </div>
+
+        <div class="panel lesson wide">
+          <h3>What do the numbers after a chord mean (7, maj7, m7 …)?</h3>
+          <p>Extra flavour notes on top of the basic chord:</p>
+          <ul>
+            <li><b>7</b> (e.g. A7) – bluesy, restless. The blues is made of these.</li>
+            <li><b>maj7</b> – dreamy, jazzy, soft.</li>
+            <li><b>m7</b> – mellow, smooth minor.</li>
+            <li><b>5</b> – a power chord: only root + fifth, neither happy nor sad. Rock!</li>
+            <li><b>sus2 / sus4</b> – floating, unresolved.</li>
+          </ul>
+          <p>Too hard? Tick <b>Easy chords</b> in Jam – it turns every fancy chord into a plain major or minor chord. It still sounds fine.</p>
+          <div class="learn-chords" data-chords="9:7,9:maj7,9:m7,9:5"></div>
+        </div>
+
+        <div class="panel lesson wide">
+          <h3>Scales &amp; the pentatonic “box”</h3>
+          <p>A scale is simply the set of notes that fit. The <b>pentatonic</b> scale has only 5 notes and none of them clash –
+            that’s why every rock and blues guitarist starts with it.</p>
+          <p>On the fretboard, the notes form repeating patterns called <b>boxes</b>. Learn one box (Box 1, highlighted below) and you can solo in
+            every key – just slide the whole shape up or down the neck so it starts on the new home note (orange). Here: A minor pentatonic.</p>
+          <div class="learn-scale" data-scale="9:minorPent"></div>
+        </div>
+
+        <div class="panel lesson">
+          <h3>Sounding good when you solo</h3>
+          <ul>
+            <li><b>End on the home note</b> (orange). It sounds like the end of a sentence.</li>
+            <li><b>Land on chord notes</b> (green rings) when a new chord starts.</li>
+            <li><b>Repeat yourself.</b> Play a small idea, repeat it, change it a little. That’s what pros do.</li>
+            <li><b>Leave gaps.</b> Silence makes the notes you play count more.</li>
+            <li><b>Bend &amp; slide.</b> Push a string up a little or slide into a note – instant feeling.</li>
+          </ul>
+        </div>
+
+        <div class="panel lesson">
+          <h3>The 12-bar blues</h3>
+          <p>12 bars, 3 chords, repeated forever: <b>I I I I · IV IV I I · V IV I V</b>.
+            Once you can feel when the IV and V chords come, you can jam with blues players anywhere in the world.</p>
+          <div class="btn-row"><button class="btn" data-act="goto-genre" data-v="blues">Open the 12-bar blues →</button></div>
+        </div>
+
+        <div class="panel lesson">
+          <h3>Major &amp; minor pentatonic are twins</h3>
+          <p>G major pentatonic has exactly the same notes as E minor pentatonic. So the minor-pentatonic box moved
+            <b>3 frets down</b> gives you the major pentatonic. One shape – two moods.</p>
+        </div>
+
+        <div class="panel lesson">
+          <h3>Capo trick</h3>
+          <p>A capo raises every string. Put it on fret 2 and play a G shape → it sounds like A.
+            So you can play easy open chords in any key: in Jam, look at the key and count frets up from the easy shape.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/theory.js"></script>
+  <script src="js/chords.js"></script>
+  <script src="js/fretboard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

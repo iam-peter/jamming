@@ -1,0 +1,601 @@
+'use strict';
+/* =====================================================================
+   Jamming – an interactive guitar book: notes, chords and what fits.
+   ===================================================================== */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const STORE = 'jamming.v1';
+
+  const DEFAULT = {
+    view: 'jam', genreId: 'blues', key: 9, progIndex: 0, scaleId: 'minorPent', easy: false, sel: 0,
+    fb: { mode: 'both', labels: 'names', box: 0, frets: 15 },
+    voicing: {}, custom: { tokens: [], minor: false }, circleMinor: false,
+    lib: { mode: 'type', type: '', root: 0 },
+    uiScale: 100, // page size in %, set by the slider in the header
+  };
+
+  const state = load();
+  let R = null; // the current progression, resolved into real chords
+
+  /* ---------------- state ---------------- */
+  function load() {
+    const d = JSON.parse(JSON.stringify(DEFAULT));
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (s && typeof s === 'object') {
+        for (const k of Object.keys(d)) {
+          if (!(k in s)) continue;
+          const isObj = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]);
+          d[k] = isObj ? { ...d[k], ...s[k] } : s[k];
+        }
+      }
+    } catch (e) { /* storage unavailable – use defaults */ }
+    if (!T.GENRES.some(g => g.id === d.genreId)) d.genreId = 'blues';
+    if (!T.SCALES[d.scaleId]) d.scaleId = 'minorPent';
+    if (!(d.lib.type in T.CHORD_TYPES)) d.lib.type = '';
+    if (!Array.isArray(d.custom.tokens)) d.custom = { tokens: [], minor: false };
+    d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
+    return d;
+  }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+
+  const genre = () => T.GENRES.find(g => g.id === state.genreId) || T.GENRES[0];
+  const customScales = minor => (minor ? ['minorPent', 'minor', 'dorian', 'blues'] : ['majorPent', 'major', 'mixolydian', 'minorPent']);
+
+  function progDef() {
+    const g = genre();
+    if (state.progIndex === 'custom' && state.custom.tokens.length) {
+      return { name: 'My progression', bars: state.custom.tokens.join(' '), minor: state.custom.minor,
+        scales: customScales(state.custom.minor), note: 'Your own progression – built on the Circle of Fifths page.' };
+    }
+    return g.progressions[state.progIndex] || g.progressions[0];
+  }
+
+  const voicingList = (root, type) => Chords.getVoicings(root, type);
+  function voicingIndex(root, type) {
+    const n = voicingList(root, type).length;
+    return n ? (state.voicing[root + ':' + type] || 0) % n : 0;
+  }
+  const voicingFor = (root, type) => voicingList(root, type)[voicingIndex(root, type)];
+
+  function resolve() {
+    const g = genre(), p = progDef();
+    const minor = p.minor ?? g.minor;
+    const flats = T.useFlats(state.key, minor);
+    const parsed = T.parseProgression(p.bars);
+    const chords = parsed.chords.map(c => {
+      const type = state.easy ? T.simplify(c.type) : c.type;
+      const root = T.mod(state.key + c.deg);
+      return { ...c, type, root, name: T.chordName(root, type, flats), color: T.DEGREE_COLOR[c.deg],
+        pcs: T.chordPcs(root, type), frets: voicingFor(root, type).frets };
+    });
+    return { def: p, minor, flats, chords, bars: parsed.bars, scales: p.scales || g.scales };
+  }
+
+  const keyName = () => T.niceNote(state.key, R.flats) + (R.minor ? 'm' : '');
+  const selIdx = () => Math.max(0, Math.min(state.sel, R.chords.length - 1));
+
+  function refresh() {
+    R = resolve();
+    renderAll();
+    save();
+  }
+
+  function onProgChange() {
+    R = resolve();
+    state.scaleId = R.scales[0];
+    state.circleMinor = R.minor;
+    state.sel = 0;
+    clampBox();
+    refresh();
+  }
+
+  function clampBox() {
+    const sc = T.SCALES[state.scaleId];
+    const n = (sc.base ? T.SCALES[sc.base] : sc).iv.length;
+    if (state.fb.box > n) state.fb.box = 0;
+  }
+
+  function setGenre(id) {
+    state.genreId = id;
+    state.key = genre().key;
+    state.progIndex = 0;
+    onProgChange();
+  }
+
+  function selectChord(i) {
+    state.sel = T.mod(i, R.chords.length);
+    renderSelection();
+    save();
+  }
+
+  /** The next chord in the progression that is actually different. */
+  function nextChange(idx) {
+    const c = R.chords[idx], N = R.chords.length;
+    for (let k = 1; k < N; k++) {
+      const n = R.chords[(idx + k) % N];
+      if (n.name !== c.name) return n;
+    }
+    return null;
+  }
+
+  /* ---------------- small builders ---------------- */
+  const seg = (act, items, cur) => `<div class="seg">${items.map(([v, l, title]) =>
+    `<button class="${String(v) === String(cur) ? 'active' : ''}" data-act="${act}" data-v="${v}"${title ? ` title="${title}"` : ''}>${l}</button>`).join('')}</div>`;
+
+  function voiceNav(root, type) {
+    const list = voicingList(root, type), vi = voicingIndex(root, type);
+    if (list.length < 2) return `<span>1 shape</span>`;
+    return `<button data-act="voice" data-v="${root}:${type}:-1" aria-label="Previous shape">‹</button>
+      <span title="${list[vi].label}">shape ${vi + 1}/${list.length}</span>
+      <button data-act="voice" data-v="${root}:${type}:1" aria-label="Next shape">›</button>`;
+  }
+
+  /** A chord diagram card. `pick` (optional) = progression index to select on click. */
+  function chordCard(root, type, flats, color, extra = '', pick = null) {
+    const v = voicingFor(root, type);
+    const diagram = pick != null
+      ? `<button class="cd-btn" data-act="chord" data-v="${pick}" title="Select this chord">${Chords.diagram(v, root)}</button>`
+      : `<div class="cd-btn">${Chords.diagram(v, root)}</div>`;
+    return `<div class="cd-card" style="--c:${color || 'var(--accent)'}">
+      <div class="cd-name">${T.chordName(root, type, flats)}</div>${diagram}
+      <div class="cd-foot">${voiceNav(root, type)}</div>${extra}</div>`;
+  }
+
+  const STRUM_SYM = { D: '↓', U: '↑', X: '↓', x: '✕', P: '↓', B: 'B', b: 'b', '-': '' };
+  const STRUM_INFO = {
+    D: '↓ strum down', U: '↑ strum up', X: '<span class="stab">↓</span> short stab (stop the sound right away)',
+    x: '✕ muted scratch (fretting hand lightly touches the strings)', P: '<span class="pm">↓</span> palm-muted chug (low strings only)',
+    B: 'B bass note (lowest string of the chord)', b: 'b alternate bass note (next string up)',
+  };
+  function strumHTML(pattern) {
+    const has16 = [...pattern].some((c, i) => i % 2 === 1 && c !== '-');
+    const step = has16 ? 1 : 2;
+    const counts = ['1', 'e', '&', 'a'];
+    let cells = '';
+    for (let i = 0; i < 16; i += step) {
+      const c = pattern[i];
+      const cnt = i % 4 === 0 ? String(i / 4 + 1) : counts[i % 4];
+      const cls = { X: 'stab', P: 'pm', x: 'mute', B: 'bass', b: 'bass' }[c] || '';
+      cells += `<div class="strum-cell ${cls}${i % 4 === 0 ? ' beat' : ''}"><span class="sym">${STRUM_SYM[c] ?? ''}</span><span class="cnt">${cnt}</span></div>`;
+    }
+    const used = [...new Set(pattern.replace(/-/g, ''))];
+    return `<div class="strum-row ${has16 ? 'sixteen' : ''}">${cells}</div>
+      <div class="strum-legend">${used.map(c => `<span>${STRUM_INFO[c]}</span>`).join('')}
+        <span>Count out loud: “${has16 ? '1 e & a 2 e & a …' : '1 & 2 & 3 & 4 &'}”</span></div>`;
+  }
+
+  /* ---------------- render: navigation ---------------- */
+  function renderNav() {
+    $$('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.v === state.view));
+    $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + state.view));
+  }
+
+  /* ---------------- render: jam ---------------- */
+  function renderGenres() {
+    $('#genres').innerHTML = T.GENRES.map(g =>
+      `<button class="genre${g.id === state.genreId ? ' active' : ''}" style="--c:${g.color}" data-act="genre" data-v="${g.id}">
+        <b>${g.name}</b><small>${g.tag}</small></button>`).join('');
+  }
+
+  function renderSettings() {
+    const g = genre(), minor = R.minor;
+    const keys = Array.from({ length: 12 }, (_, pc) =>
+      `<button class="key${pc === state.key ? ' active' : ''}" data-act="key" data-v="${pc}">${T.niceNote(pc, T.useFlats(pc, minor))}${minor ? '<i>m</i>' : ''}</button>`).join('');
+    const progOpts = g.progressions.map((p, i) => `<option value="${i}"${state.progIndex === i ? ' selected' : ''}>${p.name}</option>`).join('') +
+      (state.custom.tokens.length ? `<option value="custom"${state.progIndex === 'custom' ? ' selected' : ''}>★ My progression (${state.custom.tokens.length} bars)</option>` : '');
+    const opt = k => `<option value="${k}"${k === state.scaleId ? ' selected' : ''}>${T.SCALES[k].name}</option>`;
+    const others = Object.keys(T.SCALES).filter(k => !R.scales.includes(k));
+    $('#settings').innerHTML = `
+      <div class="field key-field"><label>Key <span class="hint">= the home note</span></label><div class="keys">${keys}</div></div>
+      <div class="field"><label for="progSel">Chord progression</label><select id="progSel">${progOpts}</select></div>
+      <div class="field"><label for="scaleSel">Solo scale</label><select id="scaleSel">
+        <optgroup label="Recommended for this">${R.scales.map(opt).join('')}</optgroup>
+        <optgroup label="Other scales">${others.map(opt).join('')}</optgroup></select></div>
+      <label class="check"><input type="checkbox" id="easy"${state.easy ? ' checked' : ''}><span>Easy chords<small>turn 7ths etc. into plain chords</small></span></label>`;
+  }
+
+  function renderNow() {
+    const idx = selIdx(), c = R.chords[idx], n = nextChange(idx);
+    const v = voicingFor(c.root, c.type);
+    const scalePcs = T.SCALES[state.scaleId].iv.map(i => T.mod(state.key + i));
+    const notes = T.CHORD_TYPES[c.type].iv.map(i => {
+      const pc = T.mod(c.root + i);
+      return `<span class="note-chip ${i === 0 ? 'croot' : scalePcs.includes(pc) ? '' : 'outside'}">${T.niceNote(pc, R.flats)}<small>${T.INTERVAL[T.mod(i)]}</small></span>`;
+    }).join('');
+    $('#now').innerHTML = `
+      <div class="now-top">
+        <span class="tag">CHORD ${idx + 1} / ${R.chords.length}</span>
+        <div class="stepper">
+          <button class="btn" data-act="step" data-v="-1" aria-label="Previous chord">‹ Prev</button>
+          <button class="btn" data-act="step" data-v="1" aria-label="Next chord">Next ›</button>
+        </div>
+      </div>
+      <div class="now-chord" style="--c:${c.color}">${c.name}</div>
+      <div class="now-role"><b>${T.prettyRoman(c.roman)}</b> · ${T.ROLE[c.deg]}</div>
+      <div class="now-mood">${T.CHORD_TYPES[c.type].name} – ${T.CHORD_TYPES[c.type].mood.toLowerCase()}</div>
+      <div class="now-diagram">${Chords.diagram(v, c.root)}</div>
+      <div class="cd-foot big">${voiceNav(c.root, c.type)}</div>
+      <div class="now-notes"><span class="mini-l">Notes in this chord</span><div class="note-chips">${notes}</div></div>
+      <div class="now-next"><span class="tag ghost">THEN</span>
+        ${n ? `<b style="color:${n.color}">${n.name}</b>` : '<span class="muted">same chord all the way</span>'}</div>
+      <p class="hint">Step with the <b>← →</b> keys, or click a chord in the progression.</p>`;
+  }
+
+  function renderProgression() {
+    const g = genre(), cur = selIdx();
+    $('#progression').innerHTML = `
+      <div class="panel-head"><h2>${R.def.name} <small>${keyName()} · ${R.bars.length} bars, then repeat · around ${g.bpm} BPM</small></h2></div>
+      ${R.def.note ? `<p class="muted">${R.def.note}</p>` : ''}
+      <div class="bars">${R.bars.map((bar, bi) => `<div class="bar"><span class="bar-n">${bi + 1}</span>${bar.map(ci => {
+        const c = R.chords[ci];
+        return `<button class="bar-chord${ci === cur ? ' on' : ''}" data-act="chord" data-v="${ci}" style="--c:${c.color}"><b>${c.name}</b><small>${T.prettyRoman(c.roman)}</small></button>`;
+      }).join('')}</div>`).join('')}</div>
+      <p class="genre-feel"><b style="color:${g.color}">${g.name}:</b> ${g.feel}</p>`;
+  }
+
+  function renderFB() {
+    const chord = state.fb.mode === 'scale' ? null : R.chords[selIdx()];
+    const sc = T.SCALES[state.scaleId];
+    const boxes = Fretboard.computeBoxes(state.key, state.scaleId, state.fb.frets);
+    $('#fb-sub').textContent = `${T.niceNote(state.key, R.flats)} ${sc.name}${chord ? ' · chord: ' + chord.name : ''}`;
+    $('#fb-controls').innerHTML =
+      `<span class="ctl-l">Show</span>${seg('fb-mode', [['scale', 'Scale'], ['chord', 'Chord'], ['both', 'Both']], state.fb.mode)}` +
+      `<span class="ctl-l">Labels</span>${seg('fb-labels', [['names', 'Notes'], ['intervals', 'Steps'], ['none', 'Off']], state.fb.labels)}` +
+      `<span class="ctl-l">Box</span>${seg('fb-box', [[0, 'All'], ...boxes.map(b => [b.num, b.num, `Frets ${b.min}–${b.max}`])], state.fb.box)}` +
+      `<span class="ctl-l">Frets</span>${seg('fb-frets', [[12, 12], [15, 15], [22, 22]], state.fb.frets)}`;
+    $('#fretboard').innerHTML = Fretboard.render({ key: state.key, scaleId: state.scaleId, flats: R.flats, frets: state.fb.frets,
+      mode: state.fb.mode, labels: state.fb.labels, box: state.fb.box, chord });
+    $('#fb-legend').innerHTML = state.fb.mode === 'chord'
+      ? `<span><i class="lg croot"></i>root of the chord</span><span><i class="lg chord"></i>other chord notes – any of them fit while this chord is played</span>`
+      : `<span><i class="lg root"></i>home note – sounds “finished”</span><span><i class="lg scale"></i>safe scale notes</span>
+         ${state.fb.mode === 'both' ? `<span><i class="lg hit"></i>also in the selected chord (${chord.name}) – extra sweet over it</span>
+         <span><i class="lg out"></i>chord note outside the scale</span>` : ''}
+         ${state.fb.labels === 'intervals' ? '<span class="muted">Steps: 1 = home, ♭3 = minor 3rd, 5 = fifth …</span>' : ''}`;
+  }
+
+  function renderRhythm() {
+    const g = genre(), seen = new Set(), unique = [];
+    R.chords.forEach((c, i) => { const k = c.root + ':' + c.type; if (!seen.has(k)) { seen.add(k); unique.push([c, i]); } });
+    $('#rhythm').innerHTML = `
+      <div class="panel-head"><h2>Strumming <small>${g.name} pattern · one bar</small></h2></div>
+      <div class="strum">${strumHTML(g.groove.strum)}</div>
+      <h3>The chords you need</h3>
+      <div class="chord-row">${unique.map(([c, i]) => chordCard(c.root, c.type, R.flats, c.color, `<div class="cd-mood">${T.prettyRoman(c.roman)} · ${T.ROLE[c.deg]}</div>`, i)).join('')}</div>
+      <p class="muted small">‹ › shows other ways to play a chord. Orange dots = root note. Hard chord? Tick “Easy chords” above.</p>`;
+  }
+
+  function renderLead() {
+    const g = genre(), sc = T.SCALES[state.scaleId], kn = T.niceNote(state.key, R.flats);
+    const b1 = Fretboard.computeBoxes(state.key, state.scaleId, 22)[0];
+    const notes = sc.iv.map(i => `<span class="note-chip${i === 0 ? ' root' : ''}">${T.niceNote(state.key + i, R.flats)}<small>${T.INTERVAL[i]}</small></span>`).join('');
+    $('#lead').innerHTML = `
+      <div class="panel-head"><h2>Soloing <small>which notes fit</small></h2></div>
+      <div class="lead-grid">
+        <div>
+          <div class="scale-name"><b>${kn} ${sc.name}</b> <span class="muted">– ${sc.short}</span></div>
+          <p>${sc.desc}</p>
+          <div class="note-chips">${notes}</div>
+          <p><b>Home note: ${kn}</b> – end a phrase on it and it sounds finished.</p>
+          <div class="btn-row">
+            <button class="btn" data-act="fb-box" data-v="1">Show Box 1 on the fretboard (frets ${b1.min}–${b1.max})</button>
+            <button class="btn" data-act="view" data-v="tabs">Licks for ${g.name} →</button>
+          </div>
+        </div>
+        <div>
+          <h3>Tips for ${g.name}</h3>
+          <ul class="tips">${g.tips.map(t => `<li>${t}</li>`).join('')}</ul>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------- render: tabs ---------------- */
+  function progTab() {
+    const BAR = 16, cur = selIdx();
+    let out = '';
+    for (let b0 = 0; b0 < R.bars.length; b0 += 4) {
+      const row = R.bars.slice(b0, b0 + 4);
+      const head = [], strs = [[], [], [], [], [], []];
+      row.forEach(bar => {
+        const w = BAR / bar.length, on = bar.includes(cur) ? ' on' : '';
+        let hs = '';
+        const ss = ['', '', '', '', '', ''];
+        bar.forEach(ci => {
+          const c = R.chords[ci];
+          const name = c.name.length > w - 2 ? c.name.slice(0, w - 2) : c.name;
+          hs += ' ' + `<b style="color:${c.color}">${name}</b>` + ' '.repeat(Math.max(0, w - 1 - name.length));
+          for (let si = 0; si < 6; si++) {
+            const f = c.frets[si];
+            ss[si] += ('-' + (f == null ? 'x' : f)).padEnd(w, '-');
+          }
+        });
+        head.push(`<span class="tb${on}">${hs}</span>`);
+        for (let si = 0; si < 6; si++) strs[si].push(`<span class="tb${on}">${ss[si]}</span>`);
+      });
+      out += '  ' + head.join(' ') + '\n';
+      for (let si = 5; si >= 0; si--) out += T.STRING_NAMES[si] + '|' + strs[si].join('|') + '|\n';
+      out += '\n';
+    }
+    return out;
+  }
+
+  function scaleTab(box) {
+    const asc = [];
+    box.strings.forEach((frs, si) => frs.forEach(f => asc.push({ si, f })));
+    // Two blocks (up, then back down) so the tab stays narrow enough to read without scrolling
+    const block = (label, seq) => {
+      const lines = ['', '', '', '', '', ''];
+      seq.forEach(n => { for (let si = 0; si < 6; si++) lines[si] += (si === n.si ? String(n.f) : '').padEnd(4, '-'); });
+      let out = `<b class="tab-label">${label}</b>\n`;
+      for (let si = 5; si >= 0; si--) out += T.STRING_NAMES[si] + '|-' + lines[si] + '|\n';
+      return out;
+    };
+    return block('↑ up', asc) + '\n' + block('↓ back down', asc.slice(0, -1).reverse());
+  }
+
+  function lickTab(steps) {
+    const cols = steps.map(st => {
+      const cell = Array(6).fill('');
+      (st.notes || []).forEach(n => { cell[n.str] = n.fret + (n.bend ? 'b' : '') + (n.pull ? 'p' : '') + (n.hammer ? 'h' : ''); });
+      return { cell, w: Math.max(1, ...cell.map(c => c.length)) + 2, pm: !!st.palm };
+    });
+    let out = '';
+    if (cols.some(c => c.pm)) out += '   ' + cols.map(c => (c.pm ? 'PM' : '').padEnd(c.w, ' ')).join('') + '\n';
+    for (let si = 5; si >= 0; si--) out += T.STRING_NAMES[si] + '|-' + cols.map(c => c.cell[si].padEnd(c.w, '-')).join('') + '|\n';
+    return out;
+  }
+
+  function renderTabsView() {
+    const g = genre(), sc = T.SCALES[state.scaleId], kn = T.niceNote(state.key, R.flats);
+    $('#tab-prog-sub').textContent = `${R.def.name} · ${keyName()}`;
+    $('#tab-strum').innerHTML = `<div class="strum">${strumHTML(g.groove.strum)}</div>`;
+    $('#tab-prog').innerHTML = progTab();
+    const boxes = Fretboard.computeBoxes(state.key, state.scaleId, 22);
+    const box = boxes[state.fb.box ? Math.min(state.fb.box, boxes.length) - 1 : 0];
+    $('#tab-box-btns').innerHTML = boxes.map(b => `<button class="${b.num === box.num ? 'active' : ''}" data-act="fb-box" data-v="${b.num}" title="Frets ${b.min}–${b.max}">Box ${b.num}</button>`).join('');
+    $('#tab-scale-sub').textContent = `${kn} ${sc.name} · Box ${box.num}, frets ${box.min}–${box.max}`;
+    $('#tab-scale').innerHTML = scaleTab(box);
+    $('#tab-licks-sub').textContent = `${g.name} in ${kn}`;
+    $('#tab-licks').innerHTML = g.licks.map(l => `
+      <div class="lick">
+        <b>${l.name}</b>
+        <p class="muted">${l.note}</p>
+        <pre class="tab">${lickTab(T.parseLick(l.s, state.key))}</pre>
+      </div>`).join('') +
+      `<p class="muted small">b = bend the string up, p = pull-off, PM = palm mute. Every number is one 8th note (“1 & 2 & …”); a gap means let the note ring.</p>`;
+  }
+
+  /* ---------------- render: chord library ---------------- */
+  const libFlats = pc => [3, 8, 10].includes(pc);
+  function renderLibrary() {
+    const L = state.lib, types = T.TYPE_ORDER;
+    const typeLabel = t => (t === '' ? 'Major' : t === 'm' ? 'Minor' : (t === 'm7b5' ? 'm7♭5' : t));
+    const chips = L.mode === 'type'
+      ? seg('lib-type', types.map(t => [t, typeLabel(t), T.CHORD_TYPES[t].name]), L.type)
+      : seg('lib-root', Array.from({ length: 12 }, (_, pc) => [pc, T.niceNote(pc, libFlats(pc))]), L.root);
+    const info = L.mode === 'type'
+      ? `<p class="lib-info"><b>${T.CHORD_TYPES[L.type].name}</b> – ${T.CHORD_TYPES[L.type].mood}. Notes: ${T.CHORD_TYPES[L.type].iv.map(i => T.INTERVAL[i]).join(' · ')}</p>`
+      : `<p class="lib-info">Every chord type with <b>${T.niceNote(L.root, libFlats(L.root))}</b> as its root.</p>`;
+    $('#library-controls').innerHTML = `
+      <div class="lib-row">${seg('lib-mode', [['type', 'By chord type'], ['root', 'By root note']], L.mode)}</div>
+      <div class="lib-row chips">${chips}</div>${info}`;
+    $('#library').innerHTML = L.mode === 'type'
+      ? Array.from({ length: 12 }, (_, pc) => chordCard(pc, L.type, libFlats(pc), T.DEGREE_COLOR[T.mod(pc - state.key)])).join('')
+      : types.map(t => chordCard(L.root, t, libFlats(L.root), null,
+          `<div class="cd-type">${T.CHORD_TYPES[t].name}</div><div class="cd-mood">${T.CHORD_TYPES[t].mood}</div>`)).join('');
+  }
+
+  /* ---------------- render: circle of fifths ---------------- */
+  const ORDER = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+  const SIG = ['no ♯/♭', '1♯', '2♯', '3♯', '4♯', '5♯', '6♯', '5♭', '4♭', '3♭', '2♭', '1♭'];
+
+  function renderCircle() {
+    const minor = state.circleMinor;
+    const majPc = minor ? T.mod(state.key + 3) : state.key;
+    const ti = ORDER.indexOf(majPc);
+    const C = 220, R1 = 205, R2 = 145, R3 = 92;
+    const P = (r, a) => [(C + r * Math.cos(a)).toFixed(2), (C + r * Math.sin(a)).toFixed(2)];
+    const arc = (ro, ri, i) => {
+      const a0 = (i * 30 - 105) * Math.PI / 180, a1 = (i * 30 - 75) * Math.PI / 180;
+      const [x0, y0] = P(ro, a0), [x1, y1] = P(ro, a1), [x2, y2] = P(ri, a1), [x3, y3] = P(ri, a0);
+      return `M${x0},${y0} A${ro},${ro} 0 0 1 ${x1},${y1} L${x2},${y2} A${ri},${ri} 0 0 0 ${x3},${y3} Z`;
+    };
+    const outerRoles = minor ? { '-1': '♭VI', 0: '♭III', 1: '♭VII' } : { '-1': 'IV', 0: 'I', 1: 'V' };
+    const innerRoles = minor ? { '-1': 'iv', 0: 'i', 1: 'v' } : { '-1': 'ii', 0: 'vi', 1: 'iii' };
+    let s = `<svg viewBox="0 0 440 440" class="circle-svg" role="img" aria-label="Circle of fifths">`;
+    ORDER.forEach((pc, i) => {
+      const off = ((i - ti + 18) % 12) - 6;
+      const fam = Math.abs(off) <= 1;
+      const am = (i * 30 - 90) * Math.PI / 180;
+      const mpc = T.mod(pc + 9);
+      const oc = fam ? T.DEGREE_COLOR[T.mod(pc - state.key)] : '';
+      const ic = fam ? T.DEGREE_COLOR[T.mod(mpc - state.key)] : '';
+      const [ox, oy] = P((R1 + R2) / 2, am), [ix, iy] = P((R2 + R3) / 2, am), [sx, sy] = P(R1 - 9, am);
+      s += `<g class="cseg outer${fam ? ' fam' : ''}${!minor && off === 0 ? ' tonic' : ''}" data-act="circle" data-v="maj:${pc}" style="--c:${oc}">
+        <path d="${arc(R1, R2, i)}"/><title>${T.niceNote(pc, T.useFlats(pc, false))} major (${SIG[i]})</title>
+        <text x="${ox}" y="${+oy + (fam ? -1 : 7)}" class="seg-name" text-anchor="middle">${T.niceNote(pc, T.useFlats(pc, false))}</text>
+        ${fam ? `<text x="${ox}" y="${+oy + 18}" class="seg-role" text-anchor="middle">${outerRoles[off]}</text>` : `<text x="${sx}" y="${+sy + 3}" class="seg-sig" text-anchor="middle">${SIG[i]}</text>`}</g>`;
+      s += `<g class="cseg inner${fam ? ' fam' : ''}${minor && off === 0 ? ' tonic' : ''}" data-act="circle" data-v="min:${mpc}" style="--c:${ic}">
+        <path d="${arc(R2, R3, i)}"/><title>${T.niceNote(mpc, T.useFlats(mpc, true))} minor</title>
+        <text x="${ix}" y="${+iy + (fam ? -3 : 6)}" class="seg-name small" text-anchor="middle">${T.niceNote(mpc, T.useFlats(mpc, true))}m</text>
+        ${fam ? `<text x="${ix}" y="${+iy + 13.5}" class="seg-role" text-anchor="middle">${innerRoles[off]}</text>` : ''}</g>`;
+    });
+    const flats = T.useFlats(state.key, minor);
+    s += `<circle cx="${C}" cy="${C}" r="${R3 - 5}" class="circle-center"/>
+      <text x="${C}" y="${C}" class="center-key" text-anchor="middle">${T.niceNote(state.key, flats)}${minor ? 'm' : ''}</text>
+      <text x="${C}" y="${C + 24}" class="center-sub" text-anchor="middle">${minor ? 'minor key' : 'major key'}</text>
+      <text x="${C}" y="${C + 43}" class="center-sub dim" text-anchor="middle">click any slice</text></svg>`;
+    $('#circle').innerHTML = s + `
+      <ul class="circle-help">
+        <li>Clockwise = 5 notes up each step (C → G → D …). That’s why it’s called “of fifths”.</li>
+        <li>Each key and its two neighbours, outer + inner ring, make the 6 main chords of that key.</li>
+        <li>Inner minor key = the “sad twin” of the major key next to it (same notes!).</li>
+      </ul>`;
+  }
+
+  function famCard(f, minor) {
+    const p = T.parseRoman(f.r);
+    const root = T.mod(state.key + p.deg);
+    const flats = T.useFlats(state.key, minor);
+    const v = voicingFor(root, p.type);
+    return `<div class="fam" style="--c:${T.DEGREE_COLOR[p.deg]}">
+      <span class="fam-roman">${T.prettyRoman(f.r)}</span><b class="fam-name">${T.chordName(root, p.type, flats)}</b>
+      ${Chords.diagram(v, root)}
+      <small>${f.mood}</small>
+      <button class="fam-add" data-act="add" data-v="${f.r}">+ add</button></div>`;
+  }
+
+  function renderFamily() {
+    const minor = state.circleMinor;
+    const kn = T.niceNote(state.key, T.useFlats(state.key, minor)) + (minor ? ' minor' : ' major');
+    $('#family').innerHTML = `
+      <div class="panel-head"><h2>Chord family of ${kn}</h2></div>
+      <p class="muted">These 7 chords belong together – any order sounds OK. <b>+ add</b> puts a chord into your own progression below.</p>
+      <div class="fam-grid">${(minor ? T.FAMILY.minor : T.FAMILY.major).map(f => famCard(f, minor)).join('')}</div>
+      <h3>Spicy extras <small class="muted">“borrowed” chords that also work</small></h3>
+      <div class="fam-grid">${(minor ? T.FAMILY.minorExtra : T.FAMILY.majorExtra).map(f => famCard(f, minor)).join('')}</div>`;
+  }
+
+  function renderBuilder() {
+    const t = state.custom.tokens, flats = T.useFlats(state.key, state.custom.minor);
+    const chips = t.map((r, i) => {
+      const p = T.parseRoman(r), root = T.mod(state.key + p.deg);
+      return `<div class="b-chip" style="--c:${T.DEGREE_COLOR[p.deg]}"><b>${T.chordName(root, p.type, flats)}</b><small>${T.prettyRoman(r)}</small>
+        <button data-act="remove" data-v="${i}" aria-label="Remove chord">×</button></div>`;
+    }).join('');
+    $('#builder').innerHTML = `
+      <div class="panel-head"><h2>Build your own progression <small>${t.length ? t.length + ' bars · 1 bar per chord' : ''}</small></h2>
+        ${t.length ? `<div class="btn-row"><button class="btn primary" data-act="jam-custom">Open in Jam →</button><button class="btn" data-act="clear">Clear</button></div>` : ''}</div>
+      <div class="b-chips">${chips || '<p class="muted">Empty – add chords from the family above, or start from a famous progression:</p>'}</div>
+      <h3>Famous progressions <small class="muted">click to load, works in any key</small></h3>
+      <div class="famous">${T.FAMOUS.map((f, i) => `<button class="famous-btn" data-act="famous" data-v="${i}"><b>${f.name}</b><small>${f.note}</small></button>`).join('')}</div>`;
+  }
+
+  /* ---------------- render: learn ---------------- */
+  function renderLearn() {
+    $$('[data-chords]').forEach(el => {
+      el.innerHTML = el.dataset.chords.split(',').map(item => {
+        const [r, t = ''] = item.split(':');
+        return chordCard(Number(r), t, libFlats(Number(r)), null, `<div class="cd-mood">${T.CHORD_TYPES[t].mood}</div>`);
+      }).join('');
+    });
+    $$('[data-scale]').forEach(el => {
+      const [k, s] = el.dataset.scale.split(':');
+      el.innerHTML = `<div class="fb-wrap">${Fretboard.render({ key: Number(k), scaleId: s, flats: false, frets: 15,
+        mode: 'scale', labels: 'names', box: 1, chord: null })}</div>`;
+    });
+  }
+
+  /** Re-render everything that depends on the selected chord. */
+  function renderSelection() {
+    renderNow();
+    $$('.bar-chord').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selIdx()));
+    renderFB();
+    $('#tab-prog').innerHTML = progTab();
+  }
+
+  function renderAll() {
+    renderNav();
+    renderGenres(); renderSettings(); renderNow(); renderProgression(); renderFB(); renderRhythm(); renderLead();
+    renderTabsView();
+    renderLibrary();
+    renderCircle(); renderFamily(); renderBuilder();
+    renderLearn();
+  }
+
+  /* ---------------- events ---------------- */
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const a = el.dataset.act, v = el.dataset.v;
+    switch (a) {
+      case 'view': state.view = v; renderNav(); save(); window.scrollTo({ top: 0 }); break;
+      case 'genre': setGenre(v); break;
+      case 'goto-genre': state.view = 'jam'; setGenre(v); window.scrollTo({ top: 0 }); break;
+      case 'key': state.key = Number(v); state.circleMinor = R.minor; refresh(); break;
+      case 'chord': selectChord(Number(v)); break;
+      case 'step': selectChord(selIdx() + Number(v)); break;
+      case 'voice': {
+        const [r, t, d] = v.split(':'), k = r + ':' + t, n = voicingList(Number(r), t).length;
+        state.voicing[k] = T.mod((state.voicing[k] || 0) + Number(d), n);
+        refresh();
+        break;
+      }
+      case 'fb-mode': state.fb.mode = v; renderFB(); save(); break;
+      case 'fb-labels': state.fb.labels = v; renderFB(); save(); break;
+      case 'fb-box': state.fb.box = Number(v); renderFB(); renderTabsView(); save(); break;
+      case 'fb-frets': state.fb.frets = Number(v); renderFB(); save(); break;
+      case 'lib-mode': state.lib.mode = v; renderLibrary(); save(); break;
+      case 'lib-type': state.lib.type = v; renderLibrary(); save(); break;
+      case 'lib-root': state.lib.root = Number(v); renderLibrary(); save(); break;
+      case 'circle': {
+        const [m, pc] = v.split(':');
+        state.key = Number(pc); state.circleMinor = m === 'min';
+        refresh();
+        break;
+      }
+      case 'add':
+        if (state.custom.tokens.length >= 16) break;
+        if (!state.custom.tokens.length) state.custom.minor = state.circleMinor;
+        state.custom.tokens.push(v);
+        refresh();
+        break;
+      case 'remove':
+        state.custom.tokens.splice(Number(v), 1);
+        if (!state.custom.tokens.length && state.progIndex === 'custom') state.progIndex = 0;
+        refresh();
+        break;
+      case 'clear':
+        state.custom.tokens = [];
+        if (state.progIndex === 'custom') state.progIndex = 0;
+        refresh();
+        break;
+      case 'famous': {
+        const f = T.FAMOUS[Number(v)];
+        state.custom = { tokens: f.p.split(' '), minor: !!f.minor };
+        state.circleMinor = !!f.minor;
+        refresh();
+        break;
+      }
+      case 'jam-custom':
+        state.progIndex = 'custom';
+        state.view = 'jam';
+        onProgChange();
+        window.scrollTo({ top: 0 });
+        break;
+      case 'ui-scale-reset': setScale(100); break;
+      default: break;
+    }
+  });
+
+  document.addEventListener('change', e => {
+    const id = e.target.id;
+    if (id === 'progSel') { state.progIndex = e.target.value === 'custom' ? 'custom' : Number(e.target.value); onProgChange(); }
+    else if (id === 'scaleSel') { state.scaleId = e.target.value; clampBox(); refresh(); }
+    else if (id === 'easy') { state.easy = e.target.checked; refresh(); }
+  });
+
+  /* ---------------- page size slider ---------------- */
+  // Every size on the page is in rem, so changing the root font size scales all of it.
+  function setScale(pct) {
+    state.uiScale = Math.min(160, Math.max(60, Math.round(pct)));
+    document.documentElement.style.setProperty('--ui-scale', state.uiScale / 100);
+    const slider = $('#ui-scale');
+    if (slider) slider.value = state.uiScale;
+    $('#ui-scale-val').textContent = state.uiScale + '%';
+    save();
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'ui-scale') setScale(Number(e.target.value)); });
+
+  document.addEventListener('keydown', e => {
+    if (state.view !== 'jam' || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); selectChord(selIdx() + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); selectChord(selIdx() - 1); }
+  });
+
+  /* ---------------- go ---------------- */
+  if (state.progIndex === 'custom' && !state.custom.tokens.length) state.progIndex = 0;
+  setScale(state.uiScale);
+  refresh();
+})();

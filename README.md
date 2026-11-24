@@ -10,7 +10,9 @@ explained without music theory.
   Strumming and picking patterns for every style, and **Check my chord**:
   strum and the app tells you, string by string, what to fix.
   **Play along** shows the current and next chord big and moves on when it
-  hears you change chords – no fixed tempo.
+  hears you change chords – no fixed tempo. The **Camera coach** watches your
+  fretting hand (Google MediaPipe, on the device) and says which finger to
+  move.
 - **Tabs & Licks** – the progression (strummed or picked), scale boxes and
   licks as guitar tab.
 - **All Chords** – every chord type in every key, with fingerings.
@@ -47,6 +49,11 @@ npm run install-phone  # build and install on a phone connected over USB
 npm run open           # open the project in Android Studio
 ```
 
+The app carries MediaPipe's hand tracking so the camera coach works offline:
+the build copies the library from `node_modules` and downloads the hand model
+once into `.cache/` (8 MB, not committed). The website loads both from the
+internet the first time the camera coach starts.
+
 After changing the web files, run `npm run sync` (or one of the above) so
 the app picks them up. `npm test` checks the tuner, the chord check, the
-picking patterns and the play-along.
+picking patterns, the play-along and the camera coach's geometry.

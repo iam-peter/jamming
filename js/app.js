@@ -18,6 +18,7 @@
     circle: { nav: 'learn', title: 'Learn' },
     settings: { nav: null, title: 'Settings' },
     play: { nav: null, title: 'Play along' },
+    coach: { nav: null, title: 'Camera coach' },
   };
 
   const DEFAULT = {
@@ -199,6 +200,12 @@
     return { sub: `${R.def.name} · ${keyName()}`, steps };
   }
 
+  /* ---------------- camera coach ---------------- */
+  function coachData() {
+    const c = R.chords[selIdx()];
+    return { name: c.name, color: c.color, voicing: voicingFor(c.root, c.type) };
+  }
+
   /* ---------------- picking ---------------- */
   const pickId = () => state.pick || T.GENRE_PICK[genre().id] || 'arp';
   const pickSteps = () => T.PICKING[pickId()].steps.split(' ');
@@ -279,11 +286,12 @@
     if (typeof Tuner !== 'undefined') Tuner.setActive(state.view === 'tuner');
     if (typeof Check !== 'undefined') Check.setActive(state.view === 'jam');
     if (typeof Play !== 'undefined') Play.setActive(state.view === 'play');
+    if (typeof Coach !== 'undefined') Coach.setActive(state.view === 'coach');
   }
 
   /* ---------------- moving between pages ----------------
      Browser history mirrors Android's back button:
-     - Settings and Play along are pages on top: back closes them.
+     - Settings, Play along and the Camera coach are pages on top: back closes them.
      - Jam is the start page: back from any other section returns to Jam,
        back from Jam leaves the app. */
   function show(view) {
@@ -366,6 +374,7 @@
       <div class="now-diagram">${Chords.diagram(v, c.root)}</div>
       <div class="cd-foot big">${voiceNav(c.root, c.type)}</div>
       <div class="ear" id="ear"></div>
+      <div class="now-tools"><button class="btn" data-act="coach"><svg class="ic"><use href="#i-videocam"/></svg>Camera coach</button></div>
       <div class="now-notes"><span class="mini-l">Notes in this chord</span><div class="note-chips">${notes}</div></div>
       <div class="now-next"><span class="tag ghost">THEN</span>
         ${n ? `<b style="color:${n.color}">${n.name}</b>` : '<span class="muted">same chord all the way</span>'}</div>
@@ -748,6 +757,7 @@
         break;
       case 'ui-scale-reset': setScale(100); break;
       case 'play-along': Play.load(playData(), selIdx()); go('play'); break;
+      case 'coach': Coach.load(coachData()); go('coach'); break;
       default: break;
     }
   });
@@ -782,6 +792,7 @@
   $('#app-version').textContent = VERSION;
   // The play-along moves through the progression: keep the Jam page on the same chord
   Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });
+  Coach.init({ onStep: d => { selectChord(selIdx() + d); Coach.load(coachData()); } });
   initHistory();
   setScale(state.uiScale);
   refresh();

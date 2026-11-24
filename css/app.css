@@ -237,3 +237,32 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 }
 .pl-controls .btn { white-space: nowrap; }
 .pl-controls [data-pl="back"], .pl-controls [data-pl="skip"] { padding-left: .9rem; padding-right: .9rem; }
+
+/* ---------- camera coach ---------- */
+.now-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .4rem; }
+.now-tools .btn, .cc-controls .btn { display: inline-flex; align-items: center; gap: .45rem; padding-left: 1rem; }
+.now-tools .ic, .cc-controls .ic { width: 1.25rem; height: 1.25rem; }
+#coach { max-width: 64rem; margin: 0 auto; display: flex; flex-direction: column; gap: .8rem; }
+.cc-head { display: flex; align-items: center; justify-content: center; gap: 1rem; }
+.cc-chord { font-size: 2.4rem; font-weight: 800; min-width: 5ch; text-align: center; }
+.cc-stage { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; min-height: 12rem; }
+/* Mirrored like a mirror, so moving left moves left on screen */
+.cc-stage video, .cc-stage canvas { display: block; width: 100%; height: auto; transform: scaleX(-1); }
+.cc-stage canvas { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+.cc-off { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; color: var(--muted); text-align: center; padding: 1rem; }
+.cc-off .ic { width: 2.5rem; height: 2.5rem; }
+.cc-hint {
+  position: absolute; left: .6rem; right: .6rem; top: .6rem; padding: .6rem .8rem; border-radius: 12px;
+  background: rgba(24, 19, 14, .88); color: var(--text); font-size: 1rem; line-height: 1.45;
+}
+.cc-controls { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.cc-controls .btn[disabled] { opacity: .45; cursor: default; }
+.cc-feedback { font-size: 1.1rem; }
+.cc-feedback p { margin: 0; }
+.cc-feedback ul { margin: 0; padding-left: 1.2rem; }
+.cc-feedback li { margin: .35rem 0; line-height: 1.5; }
+.cc-good, .cc-ok { color: var(--hit); }
+.cc-warn { color: var(--md-primary); }
+.cc-bad { color: #ff9b9b; }
+.cc-setup ol { padding-left: 1.3rem; margin: .4rem 0; }
+.cc-setup li { margin: .4rem 0; line-height: 1.5; }

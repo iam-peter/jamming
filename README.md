@@ -9,6 +9,8 @@ explained without music theory.
   through the chord progression, see which notes fit on the fretboard.
   Strumming and picking patterns for every style, and **Check my chord**:
   strum and the app tells you, string by string, what to fix.
+  **Play along** shows the current and next chord big and moves on when it
+  hears you change chords – no fixed tempo.
 - **Tabs & Licks** – the progression (strummed or picked), scale boxes and
   licks as guitar tab.
 - **All Chords** – every chord type in every key, with fingerings.
@@ -46,5 +48,5 @@ npm run open           # open the project in Android Studio
 ```
 
 After changing the web files, run `npm run sync` (or one of the above) so
-the app picks them up. `npm test` checks the tuner, the chord check and
-the picking patterns.
+the app picks them up. `npm test` checks the tuner, the chord check, the
+picking patterns and the play-along.

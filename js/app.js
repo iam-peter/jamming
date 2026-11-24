@@ -17,6 +17,7 @@
     learn: { nav: 'learn', title: 'Learn' },
     circle: { nav: 'learn', title: 'Learn' },
     settings: { nav: null, title: 'Settings' },
+    play: { nav: null, title: 'Play along' },
   };
 
   const DEFAULT = {
@@ -49,7 +50,7 @@
     if (!(d.lib.type in T.CHORD_TYPES)) d.lib.type = '';
     if (!Array.isArray(d.custom.tokens)) d.custom = { tokens: [], minor: false };
     d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
-    if (!PAGES[d.view] || d.view === 'settings') d.view = 'jam';
+    if (!PAGES[d.view]?.nav) d.view = 'jam'; // pages on top (Settings, Play along) aren't reopened
     if (PAGES[d.learnPage]?.nav !== 'learn') d.learnPage = 'learn';
     if (d.pick && !T.PICKING[d.pick]) d.pick = '';
     if (!['strum', 'pick'].includes(d.tabMode)) d.tabMode = 'strum';
@@ -183,6 +184,21 @@
         <span>Count out loud: “${has16 ? '1 e & a 2 e & a …' : '1 & 2 & 3 & 4 &'}”</span></div>`;
   }
 
+  /* ---------------- play-along ---------------- */
+  function playData() {
+    const steps = [];
+    R.chords.forEach((c, i) => {
+      const bars = c.beats / 4;
+      const last = steps[steps.length - 1];
+      if (last && last.name === c.name) { last.bars += bars; return; }
+      const v = voicingFor(c.root, c.type);
+      const shapes = [v.frets, ...voicingList(c.root, c.type).slice(0, 3).map(x => x.frets)]
+        .filter((f, k, all) => all.findIndex(o => o.join() === f.join()) === k);
+      steps.push({ name: c.name, color: c.color, roman: T.prettyRoman(c.roman), root: c.root, voicing: v, shapes, bars, first: i });
+    });
+    return { sub: `${R.def.name} · ${keyName()}`, steps };
+  }
+
   /* ---------------- picking ---------------- */
   const pickId = () => state.pick || T.GENRE_PICK[genre().id] || 'arp';
   const pickSteps = () => T.PICKING[pickId()].steps.split(' ');
@@ -246,7 +262,7 @@
 
   /* ---------------- render: navigation ---------------- */
   function renderNav() {
-    const page = PAGES[state.view], isSettings = state.view === 'settings';
+    const page = PAGES[state.view], onTop = !page.nav; // Settings and Play along sit on top of a section
     $$('.nav-item').forEach(b => {
       const on = b.dataset.v === page.nav;
       b.classList.toggle('active', on);
@@ -256,24 +272,25 @@
     $$('#subtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === state.view)));
     $('#subtabs').hidden = page.nav !== 'learn';
     $('#appbar-title').textContent = page.title;
-    $('#back-btn').hidden = !isSettings;
-    $('#settings-btn').hidden = isSettings;
-    document.body.classList.toggle('subpage', isSettings);
+    $('#back-btn').hidden = !onTop;
+    $('#settings-btn').hidden = onTop;
+    document.body.classList.toggle('subpage', onTop);
     document.title = state.view === 'jam' ? 'Jamming' : page.title + ' · Jamming';
     if (typeof Tuner !== 'undefined') Tuner.setActive(state.view === 'tuner');
     if (typeof Check !== 'undefined') Check.setActive(state.view === 'jam');
+    if (typeof Play !== 'undefined') Play.setActive(state.view === 'play');
   }
 
   /* ---------------- moving between pages ----------------
      Browser history mirrors Android's back button:
-     - Settings is a page on top: back closes it.
+     - Settings and Play along are pages on top: back closes them.
      - Jam is the start page: back from any other section returns to Jam,
        back from Jam leaves the app. */
   function show(view) {
     state.view = view;
     if (PAGES[view].nav === 'learn') state.learnPage = view;
     renderNav();
-    if (view !== 'settings') save();
+    if (PAGES[view].nav) save();
     window.scrollTo({ top: 0 });
   }
 
@@ -281,8 +298,8 @@
   function go(view) {
     if (!PAGES[view] || view === state.view) return;
     const cur = history.state?.view || 'jam';
-    if (view === 'settings') history.pushState({ view }, '');
-    else if (cur === 'settings') { pendingView = view; history.back(); return; }
+    if (!PAGES[view].nav) history.pushState({ view }, '');
+    else if (!PAGES[cur]?.nav) { pendingView = view; history.back(); return; }
     else if (view === 'jam') { if (cur !== 'jam') { history.back(); return; } }
     else if (cur === 'jam') history.pushState({ view }, '');
     else history.replaceState({ view }, '');
@@ -359,7 +376,8 @@
   function renderProgression() {
     const g = genre(), cur = selIdx();
     $('#progression').innerHTML = `
-      <div class="panel-head"><h2>${R.def.name} <small>${keyName()} · ${R.bars.length} bars, then repeat · around ${g.bpm} BPM</small></h2></div>
+      <div class="panel-head"><h2>${R.def.name} <small>${keyName()} · ${R.bars.length} bars, then repeat · around ${g.bpm} BPM</small></h2>
+        <button class="btn primary pl-open" data-act="play-along"><svg class="ic"><use href="#i-play_arrow"/></svg>Play along</button></div>
       ${R.def.note ? `<p class="muted">${R.def.note}</p>` : ''}
       <div class="bars">${R.bars.map((bar, bi) => `<div class="bar"><span class="bar-n">${bi + 1}</span>${bar.map(ci => {
         const c = R.chords[ci];
@@ -729,6 +747,7 @@
         onProgChange();
         break;
       case 'ui-scale-reset': setScale(100); break;
+      case 'play-along': Play.load(playData(), selIdx()); go('play'); break;
       default: break;
     }
   });
@@ -761,6 +780,8 @@
   /* ---------------- go ---------------- */
   if (state.progIndex === 'custom' && !state.custom.tokens.length) state.progIndex = 0;
   $('#app-version').textContent = VERSION;
+  // The play-along moves through the progression: keep the Jam page on the same chord
+  Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });
   initHistory();
   setScale(state.uiScale);
   refresh();

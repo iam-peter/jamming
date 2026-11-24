@@ -31,7 +31,7 @@ test('a silent open string is blamed on the finger lying over it', () => {
   // The G string (open in C) doesn't ring; the middle finger's last joint is over it
   const r = Combine.explain(heard({ 3: { state: 'missing' } }), C, hand(cRight));
   assert.deepEqual(r.explained, [3]);
-  assert.match(r.tips[0], /G<\/b> string doesn’t ring – your <b>middle finger<\/b> is lying on it/);
+  assert.match(r.tips[0], /G<\/b> string doesn’t ring – your <b>middle finger<\/b> is lying on it\. Arch that finger so it only touches the D string\./);
 });
 
 test('a silent fretted string: misplaced, flat, or not pressed hard enough', () => {

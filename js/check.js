@@ -16,14 +16,14 @@ const Check = (() => {
 
   let el = null, chord = null, key = '';
   let active = false, listening = false, starting = false;
-  let result = null, message = '', hearing = false;
+  let result = null, message = '', hearing = false, voice = null, asked = 0;
 
   /* ---------------- page ---------------- */
   /** Called by the app every time the chord card is drawn. */
   function mount(container, c) {
     el = container;
     const k = c.name + ':' + c.frets.join(',');
-    if (k !== key) { result = null; message = ''; }
+    if (k !== key) { result = null; message = ''; voice = null; asked++; }
     key = k;
     chord = c;
     render();
@@ -36,7 +36,7 @@ const Check = (() => {
       : '<button class="btn ear-btn" data-ear="toggle"><svg class="ic"><use href="#i-mic"/></svg>Check my chord</button>';
     let body = '';
     if (message) body = `<p class="ear-msg">${message}</p>`;
-    else if (result) body = resultHTML(result, chord, tips(result, chord));
+    else if (result) body = Teacher.bubble(voice) + resultHTML(result, chord, tips(result, chord));
     else if (listening) body = `<p class="ear-msg">${hearing ? 'Listening…' : `Strum <b>${chord.name}</b> once and let it ring.`}</p>`;
     else body = '<p class="ear-msg muted">Play the chord and the app tells you which strings ring and what to fix.</p>';
     el.innerHTML = `<div class="ear-head">${btn}</div>${body}`;
@@ -91,6 +91,16 @@ const Check = (() => {
     return out;
   }
 
+  /** The coach's voice (Gemini Nano, if the phone has it) about this strum. */
+  function ask(r) {
+    const token = ++asked;
+    voice = Teacher.enabled() && Teacher.info.status === 'available' ? 'thinking' : null;
+    Teacher.say({
+      chord: chord.name, shape: chord.frets.map(f => f ?? 'x').join(''), next: chord.next, fingering: chord.voicing,
+      result: r, tips: tips(r, chord), noteName: m => T.niceNote(m, chord.flats),
+    }).then(text => { if (token === asked) { voice = text; render(); } });
+  }
+
   /* ---------------- listening ---------------- */
   async function start() {
     if (listening || starting) return;
@@ -103,7 +113,7 @@ const Check = (() => {
         onStrum: (buf, sampleRate) => {
           const r = Ear.analyse(buf, sampleRate, chord.frets, T.OPEN, chord.pcs);
           hearing = false;
-          if (r) { result = r; message = ''; }
+          if (r) { result = r; message = ''; ask(r); }
           render();
         },
         onStop: () => { listening = hearing = false; render(); },

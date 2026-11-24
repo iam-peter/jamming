@@ -203,7 +203,8 @@
   /* ---------------- camera coach ---------------- */
   function coachData() {
     const c = R.chords[selIdx()];
-    return { name: c.name, color: c.color, pcs: c.pcs, flats: R.flats, voicing: voicingFor(c.root, c.type) };
+    const n = nextChange(selIdx());
+    return { name: c.name, color: c.color, pcs: c.pcs, flats: R.flats, next: n?.name, voicing: voicingFor(c.root, c.type) };
   }
 
   /* ---------------- picking ---------------- */
@@ -287,6 +288,7 @@
     if (typeof Check !== 'undefined') Check.setActive(state.view === 'jam');
     if (typeof Play !== 'undefined') Play.setActive(state.view === 'play');
     if (typeof Coach !== 'undefined') Coach.setActive(state.view === 'coach');
+    if (state.view === 'settings' && typeof Teacher !== 'undefined') Teacher.renderSettings($('#voice-setting'));
   }
 
   /* ---------------- moving between pages ----------------
@@ -379,7 +381,7 @@
       <div class="now-next"><span class="tag ghost">THEN</span>
         ${n ? `<b style="color:${n.color}">${n.name}</b>` : '<span class="muted">same chord all the way</span>'}</div>
       <p class="hint">Step with the <b>← →</b> keys, or click a chord in the progression.</p>`;
-    if (typeof Check !== 'undefined') Check.mount($('#ear'), { name: c.name, frets: v.frets, pcs: c.pcs, flats: R.flats });
+    if (typeof Check !== 'undefined') Check.mount($('#ear'), { name: c.name, frets: v.frets, pcs: c.pcs, flats: R.flats, next: n?.name, voicing: v });
   }
 
   function renderProgression() {
@@ -793,6 +795,9 @@
   // The play-along moves through the progression: keep the Jam page on the same chord
   Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });
   Coach.init({ onStep: d => { selectChord(selIdx() + d); Coach.load(coachData()); } });
+  // The coach's voice: find out whether Gemini Nano is on this phone, and load it early
+  Teacher.initSettings($('#voice-setting'));
+  Teacher.refresh().then(() => Teacher.warmup());
   initHistory();
   setScale(state.uiScale);
   refresh();

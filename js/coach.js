@@ -25,7 +25,7 @@ const Coach = (() => {
   let stream = null, raf = 0, lastDetect = 0, lastFeedback = 0;
   let cal = loadCal(), calTaps = null; // calTaps = points so far while marking the neck
   let hands = null, history = [], message = '';
-  let listening = false, listenStarting = false, hearing = false, sound = null, soundMsg = '';
+  let listening = false, listenStarting = false, hearing = false, sound = null, soundMsg = '', asked = 0;
 
   function loadCal() {
     try { const t = JSON.parse(localStorage.getItem(STORE)); return t ? Neck.calibrate(t) : null; } catch (e) { return null; }
@@ -96,7 +96,7 @@ const Coach = (() => {
     if (!el) return;
     let html;
     if (soundMsg) html = `<p class="ear-msg">${soundMsg}</p>`;
-    else if (sound) html = Check.resultHTML(sound.r, checkChord(), sound.tips);
+    else if (sound) html = Teacher.bubble(sound.voice) + Check.resultHTML(sound.r, checkChord(), sound.tips);
     else if (listening) html = `<p class="ear-msg">${hearing ? 'Listening…' : `Strum <b>${chord.name}</b> once and let it ring – I’ll listen and look at the same time.`}</p>`;
     else html = '<p class="ear-msg muted">Tap <b>Listen too</b>: when a string doesn’t ring, the picture shows which finger is in the way.</p>';
     el.innerHTML = `<h2>Sound check</h2>${html}`;
@@ -122,9 +122,15 @@ const Coach = (() => {
         ? 'I couldn’t see your fretting hand on the neck, so I can’t tell which finger it is.'
         : 'Start the camera and mark the neck, and I can tell you which finger causes it.');
     }
-    sound = { r, tips };
+    sound = { r, tips, voice: Teacher.enabled() && Teacher.info.status === 'available' ? 'thinking' : null };
     soundMsg = '';
     renderSound();
+    // The coach's voice: the same facts, plus what the camera sees finger by finger
+    const token = ++asked, mine = sound;
+    Teacher.say({
+      chord: chord.name, shape: chord.voicing.frets.map(f => f ?? 'x').join(''), next: chord.next, fingering: chord.voicing,
+      result: r, tips, fingers: (steady() || []).map(x => x.msg), noteName: m => T.niceNote(m, chord.flats),
+    }).then(text => { if (token === asked && sound === mine) { sound.voice = text; renderSound(); } });
   }
 
   async function listen() {
@@ -331,7 +337,7 @@ const Coach = (() => {
   /* ---------------- the app's side ---------------- */
   /** The chord to coach: { name, color, pcs, flats, voicing: { frets, fingers, barre } }. */
   function load(c) {
-    if (chord && chord.name !== c.name) sound = null;
+    if (chord && chord.name !== c.name) { sound = null; asked++; }
     chord = c;
     history = [];
     render();

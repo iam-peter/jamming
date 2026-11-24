@@ -39,7 +39,9 @@ const Combine = (() => {
         const culprit = pl.filter(f => over(f.tip, s) || over(f.dip, s))
           .sort((a, b) => Math.abs(a.dip.stringPos - s) - Math.abs(b.dip.stringPos - s))[0];
         if (culprit) {
-          tips.push(`The <b>${NAMES[s]}</b> string doesn’t ring – ${name(culprit.finger)} is lying on it. Arch that finger so it only touches its own string.`);
+          const own = fingers.map((f, i) => (f === culprit.finger ? NAMES[i] : null)).filter(Boolean);
+          const where = own.length ? `only touches the ${own.join(' and ')} string${own.length > 1 ? 's' : ''}` : 'stays off this string';
+          tips.push(`The <b>${NAMES[s]}</b> string doesn’t ring – ${name(culprit.finger)} is lying on it. Arch that finger so it ${where}.`);
           explained.push(s);
         }
       } else if (st.state === 'missing' && want > 0 && k) {

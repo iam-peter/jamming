@@ -9,6 +9,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // The coach's voice: Gemini Nano on the phone (CoachPlugin.java)
+        registerPlugin(CoachPlugin.class);
         super.onCreate(savedInstanceState);
 
         // The web app keeps its pages in the browser history (Settings on top of a

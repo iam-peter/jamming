@@ -13,7 +13,9 @@ explained without music theory.
   hears you change chords – no fixed tempo. The **Camera coach** watches your
   fretting hand (Google MediaPipe, on the device) and says which finger to
   move – and with **Listen too** it hears each strum, so a string that
-  doesn't ring is traced to the finger that's in the way.
+  doesn't ring is traced to the finger that's in the way. On phones with
+  Gemini Nano (Settings → Coach), a **coach's voice** sums up each strum in
+  one or two friendly sentences – on the phone, from the measured facts only.
 - **Tabs & Licks** – the progression (strummed or picked), scale boxes and
   licks as guitar tab.
 - **All Chords** – every chord type in every key, with fingerings.
@@ -35,7 +37,9 @@ The same web app, wrapped with [Capacitor](https://capacitorjs.com/) 8.
 Capacitor packs into the app; the site at the repo root is untouched, so
 GitHub Pages keeps working.
 
-Needs Node 22+ (see `.nvmrc`), a full JDK 21 and the Android SDK. Ubuntu's
+Needs Node 22+ (see `.nvmrc`), a full JDK 21 and the Android SDK. The app
+needs Android 8.0 or newer; the coach's voice uses ML Kit's Prompt API
+(Gemini Nano via Android's AICore, `CoachPlugin.java`) where the phone has it. Ubuntu's
 default Java is only the runtime (no compiler); the JDK bundled with Android
 Studio works:
 

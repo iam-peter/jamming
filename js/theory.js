@@ -143,6 +143,33 @@ const T = (() => {
       desc: 'Minor with a creepy ♭2 right next to the root. Metal riffs love it.' },
   };
 
+  /* ---------- Picking patterns ----------
+     8 steps per bar (1 & 2 & 3 & 4 &). Each step names the strings to pluck,
+     relative to the chord, so one pattern fits every chord:
+       B = bass note (the root on the lowest string that has it)
+       b = alternate bass (another low string, for the thumb to swap to)
+       3 2 1 = the G, B and high e strings
+       + = together (a "pinch"), - = nothing  */
+  const PICKING = {
+    arp: { name: 'Up & down', steps: 'B 3 2 1 2 3 2 3',
+      desc: 'Thumb on the bass, then roll up the three thin strings and back down. Sounds good on almost anything.' },
+    ballad: { name: 'Ballad', steps: 'B 3 2 3 1 3 2 3',
+      desc: 'A gentle rolling pattern for slow songs – the G string keeps coming back like a heartbeat.' },
+    travis: { name: 'Travis', steps: 'B 2 b 1 B 2 b 1',
+      desc: 'Your thumb swaps between two bass strings on every beat, your fingers pluck in between. The country and folk classic – start slowly!' },
+    pinch: { name: 'Pinch', steps: 'B+1 3 2 3 b+1 3 2 3',
+      desc: 'Thumb and ring finger pluck at the same time (“pinch”) at the start of each half bar, then the inner strings roll.' },
+    thumb: { name: 'Steady thumb', steps: 'B 2 B 1 B 2 B 1',
+      desc: 'Your thumb hits the bass on every beat like a drum, your fingers add the high notes in between. Old-school blues.' },
+    chord: { name: 'Bass & chord', steps: 'B - 3+2+1 - b - 3+2+1 -',
+      desc: 'A bass note, then pluck the three thin strings together. Bouncy – great for jazz, reggae and soul.' },
+  };
+  // The pattern each style suggests first
+  const GENRE_PICK = {
+    blues: 'thumb', rock: 'ballad', pop: 'arp', jazz: 'chord', funk: 'pinch', reggae: 'chord',
+    country: 'travis', metal: 'ballad', spanish: 'pinch', soul: 'arp', folk: 'travis',
+  };
+
   /* ---------- Genres ----------
      strum:  16 steps per bar (1 e & a 2 e & a …)
              D = down, U = up, X = short stab, x = muted scratch, P = palm-muted chug,
@@ -481,6 +508,7 @@ const T = (() => {
 
   return {
     SHARP, FLAT, OPEN, STRING_NAMES, INTERVAL, DEGREE_COLOR, ROLE, CHORD_TYPES, TYPE_ORDER, SCALES, GENRES, FAMILY, FAMOUS,
+    PICKING, GENRE_PICK,
     mod, useFlats, pretty, noteName, niceNote, chordName, chordPcs, simplify, parseRoman, prettyRoman,
     parseProgression, parseLick,
   };

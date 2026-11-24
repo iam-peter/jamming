@@ -142,3 +142,56 @@ body.subpage .nav { display: none; }
   .tn-strings { grid-template-columns: repeat(4, 1fr); }
   .tn-note b { font-size: 4.2rem; }
 }
+
+/* ---------- chord check (Jam page) ---------- */
+.ear { display: flex; flex-direction: column; gap: .6rem; margin: .6rem 0 .4rem; }
+.ear-head { display: flex; gap: .5rem; flex-wrap: wrap; }
+.ear-btn { display: inline-flex; align-items: center; gap: .45rem; padding-left: 1rem; }
+.ear-btn .ic { width: 1.25rem; height: 1.25rem; }
+.ear-btn.on { background: var(--md-primary); color: var(--md-on-primary); }
+.ear-msg { margin: 0; font-size: 1.05rem; }
+.ear-error { color: var(--md-error); }
+.ear-verdict { font-size: 1.35rem; font-weight: 600; }
+.ear-verdict.good { color: var(--hit); }
+.ear-verdict.fix { color: var(--md-primary); }
+.ear-strings { display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; max-width: 23rem; }
+.ear-str {
+  display: flex; flex-direction: column; align-items: center; padding: .35rem 0 .25rem; border-radius: 10px;
+  background: var(--md-surface-container-high); color: var(--muted);
+}
+.ear-str b { font-size: 1.3rem; line-height: 1.2; }
+.ear-str small { font-size: .8rem; }
+.ear-str.ok { background: color-mix(in srgb, var(--hit) 22%, transparent); color: var(--hit); }
+.ear-str.missing, .ear-str.wrong { background: color-mix(in srgb, #ef6b6b 24%, transparent); color: #ff9b9b; }
+.ear-str.tune, .ear-str.extra { background: color-mix(in srgb, var(--md-primary) 22%, transparent); color: var(--md-primary); }
+.ear-str.muted { opacity: .6; }
+.ear-tips { margin: 0; padding-left: 1.2rem; }
+.ear-tips li { margin: .35rem 0; font-size: 1.02rem; line-height: 1.5; }
+.ear-foot { margin: 0; font-size: .8rem; color: var(--muted); }
+.link { background: none; border: 0; padding: 0; text-align: left; color: var(--md-primary); font-weight: 500; text-decoration: underline; }
+
+/* ---------- picking patterns ---------- */
+.pick-desc { font-size: 1.05rem; line-height: 1.55; max-width: 60rem; }
+.pick-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: .35rem; max-width: 60rem; margin-top: .6rem; }
+.pick-cell {
+  display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .6rem 0 .45rem;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 12px;
+}
+.pick-cell.beat { border-color: var(--md-outline); }
+.pick-cell .pk { font-size: 1.6rem; font-weight: 800; line-height: 1.2; color: var(--accent); white-space: nowrap; }
+.pick-cell .pk i { font-style: normal; font-size: .6em; color: var(--muted); }
+.pick-cell .fg { font-size: .9rem; font-weight: 600; color: var(--text); min-height: 1.3em; }
+.pick-cell .cnt { font-size: 1rem; color: var(--muted); }
+.pick-cell.beat .cnt { color: var(--text); font-weight: 800; }
+.pick-cell.rest .pk { color: var(--muted); }
+#picking h3 { margin-top: 1.2rem; }
+@media (max-width: 640px) {
+  .pick-row { gap: 3px; }
+  .pick-cell { padding: .45rem 0 .35rem; border-radius: 9px; }
+  .pick-cell .pk { font-size: 1.15rem; }
+  .pick-cell .fg { font-size: .75rem; }
+}
+/* Picked progression: each bar is a small block, the blocks wrap */
+pre.tab.bars { white-space: normal; display: flex; flex-wrap: wrap; gap: 1rem 1.4rem; }
+pre.tab.bars .pk-bar { white-space: pre; display: block; padding: .2rem .3rem; border-radius: 6px; }
+pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }

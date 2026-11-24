@@ -20,7 +20,7 @@ const Tuner = (() => {
   }));
 
   let built = false, active = false, running = false, starting = false;
-  let ctx = null, stream = null, analyser = null, buf = null, timer = null;
+  let ctx = null, analyser = null, buf = null, timer = null;
   let lock = null;              // string index chosen by the user, or null = find it automatically
   let recent = [];              // last few readings, to steady the needle
   let lastHeard = 0, okSince = 0;
@@ -159,28 +159,18 @@ const Tuner = (() => {
 
   async function start() {
     if (running || starting) return;
-    if (!navigator.mediaDevices?.getUserMedia) { showError('This browser can’t use the microphone.'); return; }
     starting = true;
     idle('Starting the microphone…');
     try {
-      // Phone "voice" filters bend the pitch and fade out held notes – switch them off
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
+      // 4096 samples ≈ 85 ms of sound: several periods of the low E string
+      ({ ctx, analyser } = await Mic.open(4096, stopped));
     } catch (err) {
       starting = false;
-      showError(err.name === 'NotAllowedError'
-        ? 'The microphone is blocked. Allow it for Jamming in your phone’s or browser’s settings, then tap Start again.'
-        : err.name === 'NotFoundError' ? 'No microphone found.' : 'The microphone could not be started.');
+      showError(err.message);
       return;
     }
     starting = false;
-    if (!active) { releaseMic(); return; } // the page was left while we waited
-    ctx = new AudioContext();
-    await ctx.resume();
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 4096; // ~85 ms of sound: several periods of the low E string
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    if (!active) { Mic.close(); return; } // the page was left while we waited
     buf = new Float32Array(analyser.fftSize);
     running = true;
     lastHeard = 0;
@@ -190,21 +180,16 @@ const Tuner = (() => {
     idle(lock === null ? 'Listening… play one string' : `Listening… play the ${STRINGS[lock].label} string`);
   }
 
-  function releaseMic() {
+  /** The microphone was closed – by us, by the chord check, or because the app went to the background. */
+  function stopped() {
     clearInterval(timer);
     timer = null;
-    stream?.getTracks().forEach(t => t.stop());
-    stream = null;
-    ctx?.close();
-    ctx = null;
-    analyser = null;
-  }
-
-  function stop() {
-    releaseMic();
+    ctx = analyser = null;
     running = false;
     if (built) { renderButton(); idle('Tap Start, then play one string'); }
   }
+
+  const stop = () => Mic.close();
 
   /** Called by the app whenever the page changes. */
   function setActive(on) {
@@ -212,9 +197,6 @@ const Tuner = (() => {
     if (on && !built) build();
     if (!on && running) stop();
   }
-
-  // Never keep listening in the background
-  document.addEventListener('visibilitychange', () => { if (document.hidden && running) stop(); });
 
   return { setActive };
 })();

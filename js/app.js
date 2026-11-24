@@ -22,6 +22,7 @@
   const DEFAULT = {
     view: 'jam', learnPage: 'learn', genreId: 'blues', key: 9, progIndex: 0, scaleId: 'minorPent', easy: false, sel: 0,
     fb: { mode: 'both', labels: 'names', box: 0, frets: 15 },
+    pick: '', tabMode: 'strum', // picking pattern ('' = the one the style suggests), Tabs page: strum or pick
     voicing: {}, custom: { tokens: [], minor: false }, circleMinor: false,
     lib: { mode: 'type', type: '', root: 0 },
     uiScale: 100, // page size in %, set by the slider in the header
@@ -50,6 +51,8 @@
     d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
     if (!PAGES[d.view] || d.view === 'settings') d.view = 'jam';
     if (PAGES[d.learnPage]?.nav !== 'learn') d.learnPage = 'learn';
+    if (d.pick && !T.PICKING[d.pick]) d.pick = '';
+    if (!['strum', 'pick'].includes(d.tabMode)) d.tabMode = 'strum';
     return d;
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ } }
@@ -180,6 +183,67 @@
         <span>Count out loud: “${has16 ? '1 e & a 2 e & a …' : '1 & 2 & 3 & 4 &'}”</span></div>`;
   }
 
+  /* ---------------- picking ---------------- */
+  const pickId = () => state.pick || T.GENRE_PICK[genre().id] || 'arp';
+  const pickSteps = () => T.PICKING[pickId()].steps.split(' ');
+  const FINGER = { B: 'T', b: 'T', 3: 'i', 2: 'm', 1: 'a' };
+  const PICK_LABEL = { B: 'B', b: 'b', 3: '3', 2: '2', 1: '1' };
+
+  function pickHTML() {
+    const steps = pickSteps();
+    const cells = steps.map((tok, k) => {
+      const parts = tok === '-' ? [] : tok.split('+');
+      return `<div class="pick-cell${k % 2 === 0 ? ' beat' : ''}${parts.length ? '' : ' rest'}">
+        <span class="pk">${parts.map(t => PICK_LABEL[t]).join('<i>+</i>') || '·'}</span>
+        <span class="fg">${parts.map(t => FINGER[t]).join('+')}</span>
+        <span class="cnt">${k % 2 ? '&' : k / 2 + 1}</span></div>`;
+    }).join('');
+    return `<div class="pick-row">${cells}</div>
+      <div class="strum-legend"><span><b>B</b> bass · <b>b</b> other bass</span><span><b>3 2 1</b> = G, B, high e string</span><span><b>+</b> together</span></div>
+      <div class="strum-legend"><span>Fingers: <b>T</b> thumb · <b>i</b> index · <b>m</b> middle · <b>a</b> ring</span>
+        ${genre().groove.swing ? '<span>Swing it: long – short, long – short</span>' : ''}</div>`;
+  }
+
+  /** One tab column per step: the fret to pluck on each string ('' = nothing). */
+  function pickColumns(c, steps) {
+    const map = Chords.pickStrings(c.frets, c.root);
+    return steps.map(tok => {
+      const cell = ['', '', '', '', '', ''];
+      if (tok !== '-') tok.split('+').forEach(t => { const si = map[t]; cell[si] = String(c.frets[si]); });
+      return cell;
+    });
+  }
+  const col = v => ('-' + v).padEnd(3, '-');
+
+  /** The picking pattern written out for one chord, as tab. */
+  function pickTab(c) {
+    const steps = pickSteps(), cols = pickColumns(c, steps);
+    let out = `  ${steps.map((_, k) => ' ' + String(k % 2 ? '&' : k / 2 + 1).padEnd(2)).join('')}\n`;
+    for (let si = 5; si >= 0; si--) out += T.STRING_NAMES[si] + '|' + cols.map(cl => col(cl[si])).join('') + '-|\n';
+    return out;
+  }
+
+  function renderPickTab() {
+    const c = R.chords[selIdx()];
+    $('#pick-tab-name').innerHTML = `<b style="color:${c.color}">${c.name}</b>`;
+    $('#pick-tab').innerHTML = pickTab(c);
+  }
+
+  function renderPicking() {
+    const pid = pickId(), g = genre();
+    const opts = Object.entries(T.PICKING).map(([id, pt]) =>
+      [id, pt.name + (id === T.GENRE_PICK[g.id] ? ' ★' : ''), id === T.GENRE_PICK[g.id] ? `Suggested for ${g.name}` : '']);
+    $('#picking').innerHTML = `
+      <div class="panel-head"><h2>Picking <small>pluck the strings one by one instead of strumming</small></h2></div>
+      <div class="chips">${seg('pick', opts, pid)}</div>
+      <p class="pick-desc">${T.PICKING[pid].desc}</p>
+      ${pickHTML()}
+      <h3>For this chord: <span id="pick-tab-name"></span></h3>
+      <pre class="tab" id="pick-tab"></pre>
+      <p class="muted small">It repeats for every bar. Step through the chords above and the tab follows.</p>`;
+    renderPickTab();
+  }
+
   /* ---------------- render: navigation ---------------- */
   function renderNav() {
     const page = PAGES[state.view], isSettings = state.view === 'settings';
@@ -197,6 +261,7 @@
     document.body.classList.toggle('subpage', isSettings);
     document.title = state.view === 'jam' ? 'Jamming' : page.title + ' · Jamming';
     if (typeof Tuner !== 'undefined') Tuner.setActive(state.view === 'tuner');
+    if (typeof Check !== 'undefined') Check.setActive(state.view === 'jam');
   }
 
   /* ---------------- moving between pages ----------------
@@ -283,10 +348,12 @@
       <div class="now-mood">${T.CHORD_TYPES[c.type].name} – ${T.CHORD_TYPES[c.type].mood.toLowerCase()}</div>
       <div class="now-diagram">${Chords.diagram(v, c.root)}</div>
       <div class="cd-foot big">${voiceNav(c.root, c.type)}</div>
+      <div class="ear" id="ear"></div>
       <div class="now-notes"><span class="mini-l">Notes in this chord</span><div class="note-chips">${notes}</div></div>
       <div class="now-next"><span class="tag ghost">THEN</span>
         ${n ? `<b style="color:${n.color}">${n.name}</b>` : '<span class="muted">same chord all the way</span>'}</div>
       <p class="hint">Step with the <b>← →</b> keys, or click a chord in the progression.</p>`;
+    if (typeof Check !== 'undefined') Check.mount($('#ear'), { name: c.name, frets: v.frets, pcs: c.pcs, flats: R.flats });
   }
 
   function renderProgression() {
@@ -386,6 +453,28 @@
     return out;
   }
 
+  /** The whole progression with the picking pattern: one block per bar, the blocks wrap to the screen width. */
+  function progPickTab() {
+    const steps = pickSteps(), cur = selIdx();
+    return R.bars.map(bar => {
+      const per = Math.max(1, Math.floor(steps.length / bar.length));
+      let head = '  ';
+      const lines = ['', '', '', '', '', ''];
+      bar.forEach((ci, n) => {
+        const c = R.chords[ci];
+        head += ' ' + `<b style="color:${c.color}">${c.name}</b>` + ' '.repeat(Math.max(0, per * 3 - 1 - c.name.length));
+        // A chord that starts mid-bar starts on its root, even where the pattern would swap to the other bass
+        const part = steps.slice(n * per, (n + 1) * per);
+        const first = part.findIndex(t => /[Bb]/.test(t));
+        if (n > 0 && first >= 0) part[first] = part[first].replace('b', 'B');
+        pickColumns(c, part).forEach(cl => { for (let si = 0; si < 6; si++) lines[si] += col(cl[si]); });
+      });
+      let out = head + '\n';
+      for (let si = 5; si >= 0; si--) out += T.STRING_NAMES[si] + '|' + lines[si] + '-|\n';
+      return `<span class="pk-bar${bar.includes(cur) ? ' on' : ''}">${out}</span>`;
+    }).join('');
+  }
+
   function scaleTab(box) {
     const asc = [];
     box.strings.forEach((frs, si) => frs.forEach(f => asc.push({ si, f })));
@@ -415,8 +504,13 @@
   function renderTabsView() {
     const g = genre(), sc = T.SCALES[state.scaleId], kn = T.niceNote(state.key, R.flats);
     $('#tab-prog-sub').textContent = `${R.def.name} · ${keyName()}`;
-    $('#tab-strum').innerHTML = `<div class="strum">${strumHTML(g.groove.strum)}</div>`;
-    $('#tab-prog').innerHTML = progTab();
+    const picking = state.tabMode === 'pick';
+    $('#tab-mode').innerHTML = seg('tab-mode', [['strum', 'Strum'], ['pick', 'Pick']], state.tabMode);
+    $('#tab-strum').innerHTML = picking
+      ? `<p class="pick-desc"><b>${T.PICKING[pickId()].name}:</b> ${T.PICKING[pickId()].desc} <button class="link" data-act="view" data-v="jam">Choose another pattern on the Jam page</button></p>${pickHTML()}`
+      : `<div class="strum">${strumHTML(g.groove.strum)}</div>`;
+    $('#tab-prog').innerHTML = picking ? progPickTab() : progTab();
+    $('#tab-prog').classList.toggle('bars', picking);
     const boxes = Fretboard.computeBoxes(state.key, state.scaleId, 22);
     const box = boxes[state.fb.box ? Math.min(state.fb.box, boxes.length) - 1 : 0];
     $('#tab-box-btns').innerHTML = boxes.map(b => `<button class="${b.num === box.num ? 'active' : ''}" data-act="fb-box" data-v="${b.num}" title="Frets ${b.min}–${b.max}">Box ${b.num}</button>`).join('');
@@ -558,12 +652,13 @@
     renderNow();
     $$('.bar-chord').forEach(el => el.classList.toggle('on', Number(el.dataset.v) === selIdx()));
     renderFB();
-    $('#tab-prog').innerHTML = progTab();
+    $('#tab-prog').innerHTML = state.tabMode === 'pick' ? progPickTab() : progTab();
+    renderPickTab();
   }
 
   function renderAll() {
     renderNav();
-    renderGenres(); renderSettings(); renderNow(); renderProgression(); renderFB(); renderRhythm(); renderLead();
+    renderGenres(); renderSettings(); renderNow(); renderProgression(); renderFB(); renderRhythm(); renderPicking(); renderLead();
     renderTabsView();
     renderLibrary();
     renderCircle(); renderFamily(); renderBuilder();
@@ -590,6 +685,8 @@
         refresh();
         break;
       }
+      case 'pick': state.pick = v === T.GENRE_PICK[genre().id] ? '' : v; renderPicking(); renderTabsView(); save(); break;
+      case 'tab-mode': state.tabMode = v; renderTabsView(); save(); break;
       case 'fb-mode': state.fb.mode = v; renderFB(); save(); break;
       case 'fb-labels': state.fb.labels = v; renderFB(); save(); break;
       case 'fb-box': state.fb.box = Number(v); renderFB(); renderTabsView(); save(); break;

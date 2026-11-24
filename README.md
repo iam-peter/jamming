@@ -7,7 +7,10 @@ explained without music theory.
 
 - **Jam** – pick a style (blues, rock, pop, jazz, funk …) and a key, step
   through the chord progression, see which notes fit on the fretboard.
-- **Tabs & Licks** – the progression, scale boxes and licks as guitar tab.
+  Strumming and picking patterns for every style, and **Check my chord**:
+  strum and the app tells you, string by string, what to fix.
+- **Tabs & Licks** – the progression (strummed or picked), scale boxes and
+  licks as guitar tab.
 - **All Chords** – every chord type in every key, with fingerings.
 - **Tuner** – listens through the microphone and tells you whether each
   string is too low, too high or in tune.
@@ -43,4 +46,5 @@ npm run open           # open the project in Android Studio
 ```
 
 After changing the web files, run `npm run sync` (or one of the above) so
-the app picks them up. `npm test` checks the tuner's pitch detection.
+the app picks them up. `npm test` checks the tuner, the chord check and
+the picking patterns.

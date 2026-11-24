@@ -91,9 +91,9 @@ main { max-width: 92rem; margin: 0 auto; padding: 1rem 16px; }
 .seg button.active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .seg button.active::before { content: '✓\2009'; }
 /* Long lists of choices become filter chips instead */
-.lib-row.chips .seg { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; border-radius: 0; overflow: visible; }
-.lib-row.chips .seg button { border: 1px solid var(--md-outline); border-radius: 8px; }
-.lib-row.chips .seg button.active { border-color: transparent; }
+.chips .seg { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; border-radius: 0; overflow: visible; }
+.chips .seg button { border: 1px solid var(--md-outline); border-radius: 8px; }
+.chips .seg button.active { border-color: transparent; }
 
 /* ---------- genres ---------- */
 .genres { display: flex; gap: .55rem; overflow-x: auto; padding: .2rem .1rem .8rem; scrollbar-width: thin; }
@@ -348,7 +348,7 @@ pre.tab .tab-label { color: var(--accent); font-family: system-ui, sans-serif; f
 /* ---------- library ---------- */
 .lib-row { margin-bottom: .8rem; }
 #library-controls .seg button { font-size: 1.1rem; padding: .5rem .95rem; }
-.lib-row.chips .seg { max-width: 100%; }
+.chips .seg { max-width: 100%; }
 .lib-info { color: var(--muted); margin: .3rem 0 0; font-size: 1.15rem; }
 .lib-info b { color: var(--text); }
 .dot-ex { display: inline-block; width: .85em; height: .85em; border-radius: 50%; background: var(--accent); vertical-align: middle; }

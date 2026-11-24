@@ -150,5 +150,22 @@ const Chords = (() => {
     return s + '</svg>';
   }
 
-  return { getVoicings, diagram, fingerize };
+  /**
+   * Which strings a picking pattern plucks for this chord shape.
+   * Returns { B, b, 1, 2, 3 } as string indexes (0 = low E … 5 = high e).
+   */
+  function pickStrings(frets, root) {
+    const played = frets.map((f, i) => (f == null ? -1 : i)).filter(i => i >= 0);
+    const pc = i => (T.OPEN[i] + frets[i]) % 12;
+    // Bass: the lowest string playing the root, otherwise simply the lowest string
+    const B = played.find(i => i <= 2 && pc(i) === T.mod(root)) ?? played[0];
+    // Alternate bass: from the low E jump to the D string (the classic Travis swap), otherwise the next string up
+    const b = [B === 0 ? 2 : B + 1, B + 1, B + 2].find(i => i <= 3 && frets[i] != null) ?? B;
+    // The thin strings; if one is muted in this shape, use the nearest played string above the bass
+    const treble = want => (frets[want] != null ? want
+      : played.filter(i => i > B).sort((x, y) => Math.abs(x - want) - Math.abs(y - want))[0] ?? B);
+    return { B, b, 3: treble(3), 2: treble(4), 1: treble(5) };
+  }
+
+  return { getVoicings, diagram, fingerize, pickStrings };
 })();

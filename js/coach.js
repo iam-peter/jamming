@@ -4,6 +4,8 @@
    finger to move. The guitar neck is marked once with four taps (see
    neck.js), then the chord's finger positions are drawn onto the picture
    and every fingertip is checked against them. Hand tracking: hands.js.
+   With "Listen too" it also hears each strum (strum.js, ear.js) and
+   explains what went wrong with the help of the picture (combine.js).
    ===================================================================== */
 const Coach = (() => {
   const $ = s => document.querySelector(s);
@@ -23,6 +25,7 @@ const Coach = (() => {
   let stream = null, raf = 0, lastDetect = 0, lastFeedback = 0;
   let cal = loadCal(), calTaps = null; // calTaps = points so far while marking the neck
   let hands = null, history = [], message = '';
+  let listening = false, listenStarting = false, hearing = false, sound = null, soundMsg = '';
 
   function loadCal() {
     try { const t = JSON.parse(localStorage.getItem(STORE)); return t ? Neck.calibrate(t) : null; } catch (e) { return null; }
@@ -41,6 +44,7 @@ const Coach = (() => {
       </div>
       <div class="cc-controls" id="cc-controls"></div>
       <div class="cc-feedback" id="cc-feedback" aria-live="polite"></div>
+      <div class="panel cc-sound" id="cc-sound"></div>
       <div class="panel cc-setup">
         <h2>How to set it up</h2>
         <ol>
@@ -48,6 +52,7 @@ const Coach = (() => {
           <li>Hold the guitar so the <b>first five frets</b> are well inside the picture. Good light helps.</li>
           <li>Tap <b>Mark the neck</b> and tap the four points it asks for. If you move the guitar a lot, mark it again – the drawn frets show you when they no longer fit.</li>
           <li>Put your fingers on the coloured dots. The app names each finger that needs to move.</li>
+          <li>Tap <b>Listen too</b> and strum: if a string doesn’t ring, the app looks at the picture to tell you which finger is in the way.</li>
         </ol>
         <p class="muted small">Everything is worked out on your phone – no picture leaves it.</p>
       </div>`;
@@ -64,6 +69,9 @@ const Coach = (() => {
       ${running
         ? '<button class="btn primary" data-cc="camera"><svg class="ic"><use href="#i-videocam_off"/></svg>Stop camera</button>'
         : '<button class="btn primary" data-cc="camera"><svg class="ic"><use href="#i-videocam"/></svg>Start camera</button>'}
+      ${listening
+        ? '<button class="btn on" data-cc="listen"><svg class="ic"><use href="#i-mic_off"/></svg>Stop listening</button>'
+        : '<button class="btn" data-cc="listen"><svg class="ic"><use href="#i-mic"/></svg>Listen too</button>'}
       ${calTaps
         ? '<button class="btn" data-cc="cancel">Cancel marking</button>'
         : `<button class="btn" data-cc="mark"${running ? '' : ' disabled'}>${cal ? 'Mark the neck again' : 'Mark the neck'}</button>`}`;
@@ -77,6 +85,70 @@ const Coach = (() => {
     if (running && v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
     if (!running) { v.srcObject = null; $('#cc-canvas').getContext('2d').clearRect(0, 0, 1e5, 1e5); }
     feedback();
+    renderSound();
+  }
+
+  /* ---------------- sound ---------------- */
+  const checkChord = () => ({ name: chord.name, frets: chord.voicing.frets, flats: chord.flats });
+
+  function renderSound() {
+    const el = $('#cc-sound');
+    if (!el) return;
+    let html;
+    if (soundMsg) html = `<p class="ear-msg">${soundMsg}</p>`;
+    else if (sound) html = Check.resultHTML(sound.r, checkChord(), sound.tips);
+    else if (listening) html = `<p class="ear-msg">${hearing ? 'Listening…' : `Strum <b>${chord.name}</b> once and let it ring – I’ll listen and look at the same time.`}</p>`;
+    else html = '<p class="ear-msg muted">Tap <b>Listen too</b>: when a string doesn’t ring, the picture shows which finger is in the way.</p>';
+    el.innerHTML = `<h2>Sound check</h2>${html}`;
+  }
+
+  /** A strum was heard: what's wrong with the sound, explained with what the camera sees right now. */
+  function onStrum(buf, sampleRate) {
+    hearing = false;
+    const r = Ear.analyse(buf, sampleRate, chord.voicing.frets, T.OPEN, chord.pcs);
+    if (!r) { renderSound(); return; }
+    let places = null;
+    if (running && cal && hands?.landmarks?.length) {
+      const h = Neck.frettingHand(cal, hands.landmarks);
+      if (h >= 0) places = Neck.places(cal, hands.landmarks[h], hands.worldLandmarks?.[h] || null);
+    }
+    const why = Combine.explain(r, chord.voicing, places, chord.flats);
+    // Strings the camera explained don't need the general tip as well
+    const rest = { strings: r.strings.map((st, i) => (why.explained.includes(i) ? { ...st, state: 'ok' } : st)), wrong: r.wrong };
+    const tips = why.tips.concat(Check.tips(rest, checkChord()));
+    const problem = r.wrong.length || r.strings.some(st => ['missing', 'wrong'].includes(st.state));
+    if (problem && !places) {
+      tips.push(running && cal
+        ? 'I couldn’t see your fretting hand on the neck, so I can’t tell which finger it is.'
+        : 'Start the camera and mark the neck, and I can tell you which finger causes it.');
+    }
+    sound = { r, tips };
+    soundMsg = '';
+    renderSound();
+  }
+
+  async function listen() {
+    if (listening || listenStarting) return;
+    listenStarting = true;
+    soundMsg = 'Starting the microphone…';
+    renderSound();
+    try {
+      await Strum.start({
+        onHeard: () => { hearing = true; if (!sound) renderSound(); },
+        onStrum,
+        onStop: () => { listening = hearing = false; render(); },
+      });
+    } catch (err) {
+      listenStarting = false;
+      soundMsg = `<span class="ear-error">${err.message}</span>`;
+      renderSound();
+      return;
+    }
+    listenStarting = false;
+    if (!active) { Strum.stop(); return; }
+    listening = true;
+    soundMsg = '';
+    render();
   }
 
   /* ---------------- camera ---------------- */
@@ -231,6 +303,7 @@ const Coach = (() => {
     if (b) {
       switch (b.dataset.cc) {
         case 'camera': running ? stop() : start(); break;
+        case 'listen': listening ? Strum.stop() : listen(); break;
         case 'mark': calTaps = []; render(); break;
         case 'cancel': calTaps = null; render(); break;
         case 'step': onStep(Number(b.dataset.v)); break;
@@ -256,8 +329,9 @@ const Coach = (() => {
   }
 
   /* ---------------- the app's side ---------------- */
-  /** The chord to coach: { name, color, voicing: { frets, fingers, barre } }. */
+  /** The chord to coach: { name, color, pcs, flats, voicing: { frets, fingers, barre } }. */
   function load(c) {
+    if (chord && chord.name !== c.name) sound = null;
     chord = c;
     history = [];
     render();
@@ -266,6 +340,7 @@ const Coach = (() => {
   function setActive(on) {
     active = on;
     if (!on && (running || starting)) stop();
+    if (!on && listening) Strum.stop();
   }
 
   function init(opts) {

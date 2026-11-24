@@ -203,7 +203,7 @@
   /* ---------------- camera coach ---------------- */
   function coachData() {
     const c = R.chords[selIdx()];
-    return { name: c.name, color: c.color, voicing: voicingFor(c.root, c.type) };
+    return { name: c.name, color: c.color, pcs: c.pcs, flats: R.flats, voicing: voicingFor(c.root, c.type) };
   }
 
   /* ---------------- picking ---------------- */

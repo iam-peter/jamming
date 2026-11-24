@@ -1,7 +1,8 @@
 'use strict';
 /* =====================================================================
    "Check my chord" on the Jam page: listens for a strum and tells the
-   player, string by string, what to fix. The analysis is in ear.js.
+   player, string by string, what to fix. Strum detection is in strum.js,
+   the analysis in ear.js. The camera coach reuses resultHTML() and tips().
    ===================================================================== */
 const Check = (() => {
   const NAMES = ['low E', 'A', 'D', 'G', 'B', 'high e'];
@@ -15,9 +16,7 @@ const Check = (() => {
 
   let el = null, chord = null, key = '';
   let active = false, listening = false, starting = false;
-  let ctx = null, analyser = null, buf = null, timer = null;
   let result = null, message = '', hearing = false;
-  let levels = [], lastOnset = 0, captureAt = 0;
 
   /* ---------------- page ---------------- */
   /** Called by the app every time the chord card is drawn. */
@@ -37,13 +36,14 @@ const Check = (() => {
       : '<button class="btn ear-btn" data-ear="toggle"><svg class="ic"><use href="#i-mic"/></svg>Check my chord</button>';
     let body = '';
     if (message) body = `<p class="ear-msg">${message}</p>`;
-    else if (result) body = resultHTML(result);
+    else if (result) body = resultHTML(result, chord, tips(result, chord));
     else if (listening) body = `<p class="ear-msg">${hearing ? 'Listening…' : `Strum <b>${chord.name}</b> once and let it ring.`}</p>`;
     else body = '<p class="ear-msg muted">Play the chord and the app tells you which strings ring and what to fix.</p>';
     el.innerHTML = `<div class="ear-head">${btn}</div>${body}`;
   }
 
-  function resultHTML(r) {
+  /** The verdict, one box per string and the list of tips. */
+  function resultHTML(r, chord, tipList) {
     const issues = r.strings.filter(s => PROBLEMS.includes(s.state));
     const good = !issues.length && !r.wrong.length;
     const cells = r.strings.map((s, i) => `<div class="ear-str ${s.state}" title="${NAMES[i]} string: ${TITLE[s.state]}">
@@ -52,7 +52,7 @@ const Check = (() => {
     return `
       <div class="ear-verdict ${good ? 'good' : 'fix'}">${good ? `✓ That’s ${chord.name}!` : 'Almost – here’s what to fix'}</div>
       <div class="ear-strings">${cells}</div>
-      ${good ? '' : `<ul class="ear-tips">${tips(r).map(t => `<li>${t}</li>`).join('')}</ul>`}
+      ${good || !tipList.length ? '' : `<ul class="ear-tips">${tipList.map(t => `<li>${t}</li>`).join('')}</ul>`}
       <p class="ear-foot">✓ rings · ✗ not ringing or wrong note · ~ out of tune · × not played${unsure ? ' · ? can’t tell by ear (same note as another string, an octave apart)' : ''}</p>`;
   }
 
@@ -61,7 +61,8 @@ const Check = (() => {
     return names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
   };
 
-  function tips(r) {
+  /** What to fix, from the sound alone. chord: { name, frets, flats }. */
+  function tips(r, chord) {
     const out = [];
     const idxOf = st => r.strings.map((s, i) => (s.state === st ? i : -1)).filter(i => i >= 0);
     const wrong = r.wrong.map(w => `<b>${T.niceNote(w.pc, chord.flats)}</b>`);
@@ -91,47 +92,22 @@ const Check = (() => {
   }
 
   /* ---------------- listening ---------------- */
-  function rmsTail(n) {
-    let s = 0;
-    for (let i = buf.length - n; i < buf.length; i++) s += buf[i] * buf[i];
-    return Math.sqrt(s / n);
-  }
-
-  function tick() {
-    const now = performance.now();
-    analyser.getFloatTimeDomainData(buf);
-
-    if (captureAt && now >= captureAt) {
-      captureAt = 0;
-      const r = Ear.analyse(buf, ctx.sampleRate, chord.frets, T.OPEN, chord.pcs);
-      hearing = false;
-      if (r) { result = r; message = ''; }
-      render();
-      return;
-    }
-
-    // A strum = the sound suddenly gets much louder than a moment ago
-    const level = rmsTail(1024);
-    const before = levels.length >= 4 ? levels[levels.length - 4] : level;
-    levels.push(level);
-    if (levels.length > 20) levels.shift();
-    if (!captureAt && level > 0.01 && level > before * 3 && now - lastOnset > 700) {
-      lastOnset = now;
-      // Wait until the analyser's buffer holds only sound from after the strum
-      captureAt = now + (1000 * buf.length) / ctx.sampleRate + 60;
-      hearing = true;
-      if (!result) render();
-    }
-  }
-
   async function start() {
     if (listening || starting) return;
     starting = true;
     message = 'Starting the microphone…';
     render();
     try {
-      // 16384 samples ≈ a third of a second: fine enough to tell neighbouring notes apart
-      ({ ctx, analyser } = await Mic.open(16384, stopped));
+      await Strum.start({
+        onHeard: () => { hearing = true; if (!result) render(); },
+        onStrum: (buf, sampleRate) => {
+          const r = Ear.analyse(buf, sampleRate, chord.frets, T.OPEN, chord.pcs);
+          hearing = false;
+          if (r) { result = r; message = ''; }
+          render();
+        },
+        onStop: () => { listening = hearing = false; render(); },
+      });
     } catch (err) {
       starting = false;
       message = `<span class="ear-error">${err.message}</span>`;
@@ -139,34 +115,20 @@ const Check = (() => {
       return;
     }
     starting = false;
-    if (!active) { Mic.close(); return; }
-    buf = new Float32Array(analyser.fftSize);
+    if (!active) { Strum.stop(); return; }
     listening = true;
     message = '';
-    levels = [];
-    captureAt = 0;
-    timer = setInterval(tick, 30);
-    render();
-  }
-
-  /** The microphone was closed – by us, by the tuner, or because the app went to the background. */
-  function stopped() {
-    clearInterval(timer);
-    timer = null;
-    ctx = analyser = null;
-    listening = hearing = false;
-    captureAt = 0;
     render();
   }
 
   function setActive(on) {
     active = on;
-    if (!on && listening) Mic.close();
+    if (!on && listening) Strum.stop();
   }
 
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-ear="toggle"]')) listening ? Mic.close() : start();
+    if (e.target.closest('[data-ear="toggle"]')) listening ? Strum.stop() : start();
   });
 
-  return { mount, setActive };
+  return { mount, setActive, resultHTML, tips, NAMES };
 })();

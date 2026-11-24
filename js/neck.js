@@ -143,5 +143,15 @@ const Neck = (() => {
     return out;
   }
 
-  return { U, calibrate, locate, grid, target, tipBend, frettingHand, check, homography, apply, TIP };
+  /** Where each finger's tip and last joint are on the neck, and how bent it is: [{ finger, tip, dip, bend }]. */
+  function places(cal, lm, world) {
+    return [1, 2, 3, 4].map(k => ({
+      finger: k,
+      tip: locate(cal, [lm[TIP[k]].x, lm[TIP[k]].y]),
+      dip: locate(cal, [lm[DIP[k]].x, lm[DIP[k]].y]),
+      bend: world ? tipBend(world, k) : null,
+    }));
+  }
+
+  return { U, calibrate, locate, grid, target, tipBend, frettingHand, check, places, homography, apply, TIP, DIP, FINGER_NAMES, STRING_NAMES };
 })();

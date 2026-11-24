@@ -12,7 +12,8 @@ explained without music theory.
   **Play along** shows the current and next chord big and moves on when it
   hears you change chords – no fixed tempo. The **Camera coach** watches your
   fretting hand (Google MediaPipe, on the device) and says which finger to
-  move.
+  move – and with **Listen too** it hears each strum, so a string that
+  doesn't ring is traced to the finger that's in the way.
 - **Tabs & Licks** – the progression (strummed or picked), scale boxes and
   licks as guitar tab.
 - **All Chords** – every chord type in every key, with fingerings.
@@ -56,4 +57,4 @@ internet the first time the camera coach starts.
 
 After changing the web files, run `npm run sync` (or one of the above) so
 the app picks them up. `npm test` checks the tuner, the chord check, the
-picking patterns, the play-along and the camera coach's geometry.
+picking patterns, the play-along and the camera coach.

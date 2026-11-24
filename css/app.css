@@ -266,3 +266,7 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 .cc-bad { color: #ff9b9b; }
 .cc-setup ol { padding-left: 1.3rem; margin: .4rem 0; }
 .cc-setup li { margin: .4rem 0; line-height: 1.5; }
+.cc-controls .btn.on { background: var(--md-primary); color: var(--md-on-primary); }
+.cc-sound h2 { margin-bottom: .5rem; }
+.cc-sound .ear-verdict { margin-bottom: .5rem; }
+.cc-sound .ear-tips { margin-top: .6rem; }

@@ -1,0 +1,144 @@
+/* =====================================================================
+   App shell in Material 3: top app bar, navigation bar (phones) or
+   navigation rail (wide screens), settings and the tuner.
+   Shell sizes are in px, so the Size setting doesn't move them.
+   ===================================================================== */
+[hidden] { display: none !important; }
+.ic { width: 24px; height: 24px; fill: currentColor; display: block; flex: 0 0 auto; }
+
+/* Hover and press feedback ("state layers") */
+@media (hover: hover) {
+  button:hover { background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0); }
+}
+button:active { background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0); }
+button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+
+/* ---------- top app bar ---------- */
+/* Edge to edge: the bars reach under Android's status and navigation bars */
+.appbar { position: sticky; top: 0; z-index: 30; background: var(--md-surface); transition: background-color .2s; padding-top: env(safe-area-inset-top, 0px); }
+.appbar.scrolled { background: var(--md-surface-container); }
+.appbar-row { display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 4px 0 16px; }
+#back-btn:not([hidden]) { margin-left: -12px; }
+.appbar-title {
+  flex: 1; margin: 0; font-size: 22px; line-height: 28px; font-weight: 400; color: var(--md-on-surface);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.icon-btn {
+  width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0; background: none;
+  display: grid; place-items: center; color: var(--md-on-surface-variant);
+}
+.icon-btn .ic { width: 24px; height: 24px; }
+
+/* Secondary tabs (Learn: Theory | Circle of Fifths) */
+.subtabs { display: flex; border-bottom: 1px solid var(--md-outline-variant); }
+.subtabs button {
+  flex: 1; height: 48px; border: 0; background: none; position: relative;
+  color: var(--md-on-surface-variant); font-size: 14px; font-weight: 500; letter-spacing: .1px;
+}
+.subtabs button[aria-selected="true"] { color: var(--md-primary); }
+.subtabs button[aria-selected="true"]::after {
+  content: ''; position: absolute; left: 50%; bottom: 0; width: 8em; max-width: 90%; height: 3px;
+  transform: translateX(-50%); border-radius: 3px 3px 0 0; background: var(--md-primary);
+}
+
+/* ---------- navigation bar (phones) ---------- */
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex;
+  height: calc(80px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--md-surface-container);
+}
+.nav-item {
+  flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--md-on-surface-variant);
+}
+.nav-ind { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background-color .2s; }
+.nav-label { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; }
+.nav-item .ic.on, .nav-item.active .ic.off { display: none; }
+.nav-item.active .ic.on { display: block; }
+.nav-item.active .nav-ind { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.nav-item.active .nav-label { color: var(--md-on-surface); font-weight: 700; }
+/* the state layer sits on the indicator pill, not the whole item */
+@media (hover: hover) {
+  .nav-item:hover { background-image: none; }
+  .nav-item:hover .nav-ind { background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0); }
+}
+.nav-item:active { background-image: none; }
+.nav-item:active .nav-ind { background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0); }
+
+body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+/* Settings is a page on top: no navigation, a back arrow instead */
+body.subpage { padding-bottom: 24px; }
+body.subpage .nav { display: none; }
+
+/* ---------- navigation rail (tablets, landscape, desktop) ---------- */
+@media (min-width: 600px) {
+  .nav {
+    top: 0; right: auto; width: calc(80px + env(safe-area-inset-left, 0px)); height: auto;
+    padding: calc(76px + env(safe-area-inset-top, 0px)) 0 0 env(safe-area-inset-left, 0px);
+    flex-direction: column; align-items: center; gap: 12px; background: var(--md-surface);
+  }
+  .nav-item { flex: 0 0 auto; width: 80px; padding: 0; }
+  .nav-ind { width: 56px; }
+  body { padding-left: calc(80px + env(safe-area-inset-left, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  body.subpage { padding-left: 0; }
+}
+
+/* ---------- settings ---------- */
+#view-settings { max-width: 42rem; margin: 0 auto; }
+.list-head { font-size: .85rem; font-weight: 500; color: var(--md-primary); margin: 1rem .25rem .5rem; letter-spacing: .02em; }
+.setting { display: flex; flex-direction: column; gap: .7rem; }
+.setting-text { display: flex; flex-direction: column; gap: .15rem; }
+.setting-text b { font-weight: 500; font-size: 1.05rem; }
+.setting-text small { color: var(--muted); font-size: .9rem; }
+.setting-slider { display: flex; align-items: center; gap: 1rem; }
+.setting-slider input { flex: 1; height: 2.5rem; accent-color: var(--md-primary); cursor: pointer; }
+.setting-slider output { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.setting .btn-row { margin-top: 0; }
+
+/* ---------- tuner ---------- */
+#tuner { max-width: 42rem; margin: 0 auto; }
+.tn-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .9rem; padding: 1.4rem 1.2rem 1.5rem; }
+.tn-note { display: flex; flex-direction: column; align-items: center; line-height: 1; min-height: 6.6rem; justify-content: center; }
+.tn-note b { font-size: 5rem; font-weight: 700; letter-spacing: -.02em; color: var(--md-on-surface); transition: color .15s; }
+.tn-note small { font-size: 1rem; color: var(--muted); margin-top: .5rem; }
+.tn-card.ok .tn-note b { color: var(--hit); }
+
+/* The meter: −50 … +50 cents, the green band in the middle is "in tune" */
+.tn-meter { position: relative; width: 100%; max-width: 30rem; height: 4.2rem; }
+.tn-scale { position: absolute; left: 0; right: 0; top: 1.6rem; height: .5rem; border-radius: 999px; background: var(--md-surface-container-highest); }
+.tn-zone { position: absolute; top: 1.35rem; height: 1rem; left: 45%; width: 10%; border-radius: 999px; background: color-mix(in srgb, var(--hit) 35%, transparent); }
+.tn-ticks { position: absolute; left: 0; right: 0; top: 2.6rem; display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); }
+.tn-ticks span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.tn-needle {
+  position: absolute; top: .55rem; left: 50%; width: .5rem; height: 2.6rem; margin-left: -.25rem; border-radius: 999px;
+  background: var(--md-outline); transition: left .12s linear, background-color .15s, opacity .3s;
+}
+.tn-card.low .tn-needle, .tn-card.high .tn-needle { background: var(--md-primary); }
+.tn-card.far .tn-needle { background: #ef6b6b; }
+.tn-card.ok .tn-needle { background: var(--hit); }
+.tn-card.stale .tn-needle { opacity: .35; }
+
+.tn-advice { font-size: 1.35rem; font-weight: 500; min-height: 2.2rem; }
+.tn-card.ok .tn-advice { color: var(--hit); }
+.tn-card.far .tn-advice { color: #ef8b8b; }
+.tn-hz { font-size: .85rem; color: var(--muted); min-height: 1.3rem; font-variant-numeric: tabular-nums; }
+.tn-start { display: inline-flex; align-items: center; gap: .5rem; font-size: 1.05rem; padding: .7rem 1.6rem .7rem 1.3rem; min-height: 3.2rem; }
+.tn-start .ic { width: 1.4rem; height: 1.4rem; }
+.tn-error { color: var(--md-error); font-size: 1rem; }
+
+.tn-strings { display: grid; grid-template-columns: repeat(7, 1fr); gap: .45rem; margin-top: .6rem; }
+.tn-str {
+  display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .55rem 0 .45rem;
+  background: none; border: 1px solid var(--md-outline); border-radius: 12px; color: var(--text);
+}
+.tn-str b { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+.tn-str small { font-size: .72rem; color: var(--muted); }
+.tn-str.active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.tn-str.active small { color: var(--md-on-secondary-container); }
+.tn-str.done b::after { content: ' ✓'; color: var(--hit); font-size: .8em; }
+.tn-tips { padding-left: 1.2rem; margin: .4rem 0 0; }
+.tn-tips li { margin: .45rem 0; font-size: 1.02rem; line-height: 1.55; }
+@media (max-width: 420px) {
+  .tn-strings { grid-template-columns: repeat(4, 1fr); }
+  .tn-note b { font-size: 4.2rem; }
+}

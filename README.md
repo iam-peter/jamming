@@ -9,10 +9,14 @@ explained without music theory.
   through the chord progression, see which notes fit on the fretboard.
 - **Tabs & Licks** – the progression, scale boxes and licks as guitar tab.
 - **All Chords** – every chord type in every key, with fingerings.
-- **Circle of Fifths** – chord families, plus a builder for your own progressions.
-- **Theory, simply** – the “why”, in plain words.
+- **Tuner** – listens through the microphone and tells you whether each
+  string is too low, too high or in tune.
+- **Learn** – the theory in plain words, and the circle of fifths with a
+  builder for your own progressions.
 
-The **Size** slider in the header scales the whole page.
+It looks and works like an Android app (Material 3): a bottom navigation bar
+on phones, a side rail on wide screens, and a **Size** setting under ⚙ that
+scales everything.
 
 Plain HTML, CSS and JavaScript – no build step. Open `index.html` in a browser.
 
@@ -39,4 +43,4 @@ npm run open           # open the project in Android Studio
 ```
 
 After changing the web files, run `npm run sync` (or one of the above) so
-the app picks them up.
+the app picks them up. `npm test` checks the tuner's pitch detection.

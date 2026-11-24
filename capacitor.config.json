@@ -2,7 +2,7 @@
   "appId": "io.github.iampeter.jamming",
   "appName": "Jamming",
   "webDir": "www",
-  "backgroundColor": "#12141a",
+  "backgroundColor": "#18130e",
   "plugins": {
     "SystemBars": {
       "style": "DARK"

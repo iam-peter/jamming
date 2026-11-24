@@ -6,9 +6,21 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const STORE = 'jamming.v1';
+  const VERSION = '0.1.0';
+
+  // Pages, the bottom-navigation destination each belongs to, and its app bar title
+  const PAGES = {
+    jam: { nav: 'jam', title: 'Jam' },
+    tabs: { nav: 'tabs', title: 'Tabs & Licks' },
+    chords: { nav: 'chords', title: 'All Chords' },
+    tuner: { nav: 'tuner', title: 'Tuner' },
+    learn: { nav: 'learn', title: 'Learn' },
+    circle: { nav: 'learn', title: 'Learn' },
+    settings: { nav: null, title: 'Settings' },
+  };
 
   const DEFAULT = {
-    view: 'jam', genreId: 'blues', key: 9, progIndex: 0, scaleId: 'minorPent', easy: false, sel: 0,
+    view: 'jam', learnPage: 'learn', genreId: 'blues', key: 9, progIndex: 0, scaleId: 'minorPent', easy: false, sel: 0,
     fb: { mode: 'both', labels: 'names', box: 0, frets: 15 },
     voicing: {}, custom: { tokens: [], minor: false }, circleMinor: false,
     lib: { mode: 'type', type: '', root: 0 },
@@ -36,6 +48,8 @@
     if (!(d.lib.type in T.CHORD_TYPES)) d.lib.type = '';
     if (!Array.isArray(d.custom.tokens)) d.custom = { tokens: [], minor: false };
     d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
+    if (!PAGES[d.view] || d.view === 'settings') d.view = 'jam';
+    if (PAGES[d.learnPage]?.nav !== 'learn') d.learnPage = 'learn';
     return d;
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ } }
@@ -168,9 +182,61 @@
 
   /* ---------------- render: navigation ---------------- */
   function renderNav() {
-    $$('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.v === state.view));
+    const page = PAGES[state.view], isSettings = state.view === 'settings';
+    $$('.nav-item').forEach(b => {
+      const on = b.dataset.v === page.nav;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
     $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + state.view));
+    $$('#subtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === state.view)));
+    $('#subtabs').hidden = page.nav !== 'learn';
+    $('#appbar-title').textContent = page.title;
+    $('#back-btn').hidden = !isSettings;
+    $('#settings-btn').hidden = isSettings;
+    document.body.classList.toggle('subpage', isSettings);
+    document.title = state.view === 'jam' ? 'Jamming' : page.title + ' · Jamming';
+    if (typeof Tuner !== 'undefined') Tuner.setActive(state.view === 'tuner');
   }
+
+  /* ---------------- moving between pages ----------------
+     Browser history mirrors Android's back button:
+     - Settings is a page on top: back closes it.
+     - Jam is the start page: back from any other section returns to Jam,
+       back from Jam leaves the app. */
+  function show(view) {
+    state.view = view;
+    if (PAGES[view].nav === 'learn') state.learnPage = view;
+    renderNav();
+    if (view !== 'settings') save();
+    window.scrollTo({ top: 0 });
+  }
+
+  let pendingView = null; // where to go once Settings has closed
+  function go(view) {
+    if (!PAGES[view] || view === state.view) return;
+    const cur = history.state?.view || 'jam';
+    if (view === 'settings') history.pushState({ view }, '');
+    else if (cur === 'settings') { pendingView = view; history.back(); return; }
+    else if (view === 'jam') { if (cur !== 'jam') { history.back(); return; } }
+    else if (cur === 'jam') history.pushState({ view }, '');
+    else history.replaceState({ view }, '');
+    show(view);
+  }
+
+  window.addEventListener('popstate', e => {
+    show(e.state?.view || 'jam');
+    if (pendingView) { const v = pendingView; pendingView = null; go(v); }
+  });
+
+  function initHistory() {
+    history.replaceState({ view: 'jam' }, '');
+    if (state.view !== 'jam') history.pushState({ view: state.view }, '');
+  }
+
+  // The app bar gets a tinted background once the page is scrolled (Material 3)
+  const onScroll = () => $('#appbar').classList.toggle('scrolled', window.scrollY > 4);
+  window.addEventListener('scroll', onScroll, { passive: true });
 
   /* ---------------- render: jam ---------------- */
   function renderGenres() {
@@ -510,9 +576,11 @@
     if (!el) return;
     const a = el.dataset.act, v = el.dataset.v;
     switch (a) {
-      case 'view': state.view = v; renderNav(); save(); window.scrollTo({ top: 0 }); break;
+      case 'view': go(v); break;
+      case 'nav': go(v === 'learn' ? state.learnPage : v); break;
+      case 'back': history.back(); break;
       case 'genre': setGenre(v); break;
-      case 'goto-genre': state.view = 'jam'; setGenre(v); window.scrollTo({ top: 0 }); break;
+      case 'goto-genre': go('jam'); setGenre(v); break;
       case 'key': state.key = Number(v); state.circleMinor = R.minor; refresh(); break;
       case 'chord': selectChord(Number(v)); break;
       case 'step': selectChord(selIdx() + Number(v)); break;
@@ -560,9 +628,8 @@
       }
       case 'jam-custom':
         state.progIndex = 'custom';
-        state.view = 'jam';
+        go('jam');
         onProgChange();
-        window.scrollTo({ top: 0 });
         break;
       case 'ui-scale-reset': setScale(100); break;
       default: break;
@@ -596,6 +663,9 @@
 
   /* ---------------- go ---------------- */
   if (state.progIndex === 'custom' && !state.custom.tokens.length) state.progIndex = 0;
+  $('#app-version').textContent = VERSION;
+  initHistory();
   setScale(state.uiScale);
   refresh();
+  onScroll();
 })();

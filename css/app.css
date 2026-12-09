@@ -353,6 +353,7 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 /* ---------- the silent beat ---------- */
 .beat-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
 .beat-ctl .btn { min-width: 2.8rem; }
+.beat-speed { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .beat-bpm { font-size: 1.05rem; min-width: 5.2rem; text-align: center; }
 .beat-bpm b { font-size: 1.4rem; }
 .strum-cell.now, .pick-cell.now { background: var(--md-secondary-container); border-color: var(--md-primary); box-shadow: 0 0 0 2px var(--md-primary); }
@@ -368,6 +369,73 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 .sv-name small { color: var(--muted); font-size: .9rem; }
 .sv-row .btn { white-space: nowrap; }
 .sv-row .icon-btn { font-size: 1.5rem; flex: 0 0 auto; }
+
+/* ---------- chord library: search and favourites ---------- */
+.lib-search { margin-bottom: .75rem; }
+.lib-search input {
+  width: 100%; font: inherit; font-size: 1.15rem; padding: .7rem 1rem; border-radius: 999px;
+  border: 1px solid var(--md-outline); background: var(--md-surface-container-high); color: var(--text);
+}
+.lib-search input:focus { outline: 2px solid var(--md-primary); outline-offset: 1px; border-color: transparent; }
+.cd-card { position: relative; }
+.cd-fav {
+  position: absolute; top: .2rem; right: .2rem; width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); font-size: 1.5rem; line-height: 1;
+}
+.cd-fav.on { color: var(--md-primary); }
+.chord-grid.single { grid-template-columns: minmax(0, 26rem); justify-content: center; }
+.chord-grid.single .cd { max-width: 22rem; }
+
+/* ---------- left-handed: everything with strings is mirrored, the lettering is turned back ---------- */
+.lefty .cd, .lefty .fb-svg { transform: scaleX(-1); }
+.lefty .cd text, .lefty .fb-svg text { transform: scaleX(-1); transform-box: fill-box; transform-origin: center; }
+/* the nut is on the right now, so the fretboard starts scrolled to that end */
+.lefty .fb-wrap { direction: rtl; }
+.lefty .fb-svg { direction: ltr; }
+
+/* =====================================================================
+   Light theme (Settings → Theme). The same Material 3 roles, light
+   scheme from the same orange seed. The fretboard keeps its dark wood.
+   ===================================================================== */
+:root[data-theme="light"] {
+  --md-primary: #855300;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #ffddb6;
+  --md-on-primary-container: #2a1700;
+  --md-secondary-container: #f6dcc0;
+  --md-on-secondary-container: #3b2a17;
+  --md-surface: #fff8f4;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #fcf1e8;
+  --md-surface-container: #f6ebe1;
+  --md-surface-container-high: #f0e5db;
+  --md-surface-container-highest: #e9dfd5;
+  --md-on-surface: #201b16;
+  --md-on-surface-variant: #50453b;
+  --md-outline: #827568;
+  --md-outline-variant: #d4c4b5;
+  --md-error: #ba1a1a;
+  --scale: #2f6fe0;
+  --hit: #15803d;
+  --ink: #201b16;
+  color-scheme: light;
+}
+/* chord diagrams: dark dots with white finger numbers */
+[data-theme="light"] .cd-fret { stroke: #b3a99e; }
+[data-theme="light"] .cd-str { stroke: #7d7267; }
+[data-theme="light"] .cd-dot, [data-theme="light"] .cd-barre { fill: #2f2924; }
+[data-theme="light"] .cd-dot.is-root { fill: var(--accent); }
+[data-theme="light"] .cd-fn { fill: #fff; }
+[data-theme="light"] .cd-x { fill: #c62828; }
+/* the dots on the dark fretboard keep their bright colours */
+[data-theme="light"] .fb-svg .n { --hit: #34d17a; --accent: #ffb95f; --scale: #4b8bf5; }
+/* chord colours are picked for a dark page: as lettering on a light one they get darker */
+[data-theme="light"] .now-chord, [data-theme="light"] .pl-name, [data-theme="light"] .fam-roman,
+[data-theme="light"] .tz-now .now-chord { color: color-mix(in srgb, var(--c) 62%, #000); }
+[data-theme="light"] [style^="color:#"] { filter: brightness(.7) saturate(1.25); }
+[data-theme="light"] .ear-str.missing, [data-theme="light"] .ear-str.wrong { color: #b3261e; }
+[data-theme="light"] .strum-cell.stab .sym, [data-theme="light"] .stab { color: #c2267e; }
+[data-theme="light"] .strum-cell.pm .sym, [data-theme="light"] .pm { color: #6d3fe0; }
 
 /* four tabs under Learn: let the labels shrink on a narrow phone */
 @media (max-width: 420px) { .subtabs button { font-size: 13px; padding: 0 2px; } }

@@ -37,6 +37,9 @@
     tempo: {},   // the beat's speed per style, where it was changed: { blues: 80 }
     explore: { sel: '' }, // the chord picked on the chord map ('root:type'), '' = the home chord
     lib: { mode: 'type', type: '', root: 0 },
+    fav: [],          // favourite chords, as 'root:type'
+    theme: 'dark',    // 'dark', 'light' or 'auto' (follow the phone)
+    lefty: false,     // mirror the diagrams and the fretboard for left-handed players
     uiScale: 100, // page size in %, set by the slider in the header
   };
 
@@ -59,6 +62,9 @@
     if (!T.GENRES.some(g => g.id === d.genreId)) d.genreId = 'blues';
     if (!T.SCALES[d.scaleId]) d.scaleId = 'minorPent';
     if (!(d.lib.type in T.CHORD_TYPES)) d.lib.type = '';
+    if (!['type', 'root', 'fav'].includes(d.lib.mode)) d.lib.mode = 'type';
+    d.fav = Array.isArray(d.fav) ? d.fav.filter(k => typeof k === 'string') : [];
+    if (!['dark', 'light', 'auto'].includes(d.theme)) d.theme = 'dark';
     if (!Array.isArray(d.custom.tokens)) d.custom = { tokens: [], minor: false };
     d.saved = Array.isArray(d.saved) ? d.saved.filter(p => p && Array.isArray(p.tokens) && p.tokens.length) : [];
     d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
@@ -126,9 +132,9 @@
   /** Start/stop and speed, shown under every strumming and picking pattern. */
   const beatCtl = () => `<div class="beat-ctl">
       <button class="btn${beatAt ? ' primary' : ''}" data-act="beat">${beatAt ? '■ Stop' : '▶ Show the beat'}</button>
-      <button class="btn" data-act="beat-bpm" data-v="-5" aria-label="Slower">−</button>
-      <span class="beat-bpm"><b>${bpm()}</b> BPM</span>
-      <button class="btn" data-act="beat-bpm" data-v="5" aria-label="Faster">+</button>
+      <span class="beat-speed"><button class="btn" data-act="beat-bpm" data-v="-5" aria-label="Slower">−</button>
+        <span class="beat-bpm"><b>${bpm()}</b> BPM</span>
+        <button class="btn" data-act="beat-bpm" data-v="5" aria-label="Faster">+</button></span>
       <span class="muted small">a light, no sound</span></div>`;
   const paintBeatCtl = () => $$('.beat-ctl').forEach(el => { el.outerHTML = beatCtl(); });
   function beatFrame(now) {
@@ -748,22 +754,77 @@
 
   /* ---------------- render: chord library ---------------- */
   const libFlats = pc => [3, 8, 10].includes(pc);
+  let libQuery = ''; // what is typed into the chord search (not kept between visits)
+  const favKey = (root, type) => root + ':' + type;
+  const favBtn = (root, type) => {
+    const on = state.fav.includes(favKey(root, type));
+    return `<button class="cd-fav${on ? ' on' : ''}" data-act="fav" data-v="${favKey(root, type)}" aria-pressed="${on}"
+      aria-label="${on ? 'Remove from' : 'Add to'} favourites">${on ? '★' : '☆'}</button>`;
+  };
+  const typeInfo = t => `<div class="cd-type">${T.CHORD_TYPES[t].name}</div><div class="cd-mood">${T.CHORD_TYPES[t].mood}</div>`;
+
   function renderLibrary() {
     const L = state.lib, types = T.TYPE_ORDER;
     const typeLabel = t => (t === '' ? 'Major' : t === 'm' ? 'Minor' : (t === 'm7b5' ? 'm7♭5' : t));
+    const colour = pc => T.DEGREE_COLOR[T.mod(pc - state.key)];
+
+    // A typed chord name wins over the chips
+    const q = libQuery.trim() ? T.parseChordName(libQuery) : null;
+    if (libQuery.trim()) {
+      const flats = q && (q.flats || libFlats(q.root));
+      const note = q && T.niceNote(q.root, flats);
+      $('#library-controls').innerHTML = !q
+        ? `<p class="lib-info">Start with a note from <b>A</b> to <b>G</b> – for example <b>Am7</b>, <b>F♯m</b> or <b>B♭</b>.</p>`
+        : q.type === null
+          ? `<p class="lib-info">${q.unknown ? `I don’t know that kind of chord – here is everything on <b>${note}</b>.` : `Every chord type with <b>${note}</b> as its root.`}</p>`
+          : `<p class="lib-info"><b>${T.chordName(q.root, q.type, flats)}</b> – ${T.CHORD_TYPES[q.type].name}. ${T.CHORD_TYPES[q.type].mood}.
+              Notes: ${(n => T.CHORD_TYPES[q.type].iv.map(i => n[T.mod(q.root + i)]).join(' · '))(T.chordSpelling(q.root, q.type, flats))}</p>`;
+      $('#library').innerHTML = !q ? ''
+        : (q.type === null ? types : [q.type]).map(t => chordCard(q.root, t, flats, colour(q.root), typeInfo(t) + favBtn(q.root, t))).join('');
+      $('#library').classList.toggle('single', !!q && q.type !== null);
+      return;
+    }
+    $('#library').classList.remove('single');
+
     const chips = L.mode === 'type'
       ? seg('lib-type', types.map(t => [t, typeLabel(t), T.CHORD_TYPES[t].name]), L.type)
-      : seg('lib-root', Array.from({ length: 12 }, (_, pc) => [pc, T.niceNote(pc, libFlats(pc))]), L.root);
+      : L.mode === 'root' ? seg('lib-root', Array.from({ length: 12 }, (_, pc) => [pc, T.niceNote(pc, libFlats(pc))]), L.root) : '';
     const info = L.mode === 'type'
       ? `<p class="lib-info"><b>${T.CHORD_TYPES[L.type].name}</b> – ${T.CHORD_TYPES[L.type].mood}. Notes: ${T.CHORD_TYPES[L.type].iv.map(i => T.INTERVAL[i]).join(' · ')}</p>`
-      : `<p class="lib-info">Every chord type with <b>${T.niceNote(L.root, libFlats(L.root))}</b> as its root.</p>`;
+      : L.mode === 'root' ? `<p class="lib-info">Every chord type with <b>${T.niceNote(L.root, libFlats(L.root))}</b> as its root.</p>`
+        : `<p class="lib-info">${state.fav.length ? 'The chords you marked with ★.' : 'No favourites yet – tap the ☆ on any chord to keep it here.'}</p>`;
     $('#library-controls').innerHTML = `
-      <div class="lib-row">${seg('lib-mode', [['type', 'By chord type'], ['root', 'By root note']], L.mode)}</div>
-      <div class="lib-row chips">${chips}</div>${info}`;
+      <div class="lib-row">${seg('lib-mode', [['type', 'By type'], ['root', 'By note'], ['fav', `★ Favourites${state.fav.length ? ' ' + state.fav.length : ''}`]], L.mode)}</div>
+      ${chips ? `<div class="lib-row chips">${chips}</div>` : ''}${info}`;
     $('#library').innerHTML = L.mode === 'type'
-      ? Array.from({ length: 12 }, (_, pc) => chordCard(pc, L.type, libFlats(pc), T.DEGREE_COLOR[T.mod(pc - state.key)])).join('')
-      : types.map(t => chordCard(L.root, t, libFlats(L.root), null,
-          `<div class="cd-type">${T.CHORD_TYPES[t].name}</div><div class="cd-mood">${T.CHORD_TYPES[t].mood}</div>`)).join('');
+      ? Array.from({ length: 12 }, (_, pc) => chordCard(pc, L.type, libFlats(pc), colour(pc), favBtn(pc, L.type))).join('')
+      : L.mode === 'root' ? types.map(t => chordCard(L.root, t, libFlats(L.root), null, typeInfo(t) + favBtn(L.root, t))).join('')
+        : state.fav.map(k => { const [r, t] = [Number(k.split(':')[0]), k.slice(k.indexOf(':') + 1)];
+          return t in T.CHORD_TYPES ? chordCard(r, t, libFlats(r), colour(r), typeInfo(t) + favBtn(r, t)) : ''; }).join('');
+  }
+
+  /* ---------------- display: theme and left-handed ---------------- */
+  const prefersLight = window.matchMedia('(prefers-color-scheme: light)');
+  const isLight = () => state.theme === 'light' || (state.theme === 'auto' && prefersLight.matches);
+  function applyDisplay() {
+    const root = document.documentElement, light = isLight();
+    root.dataset.theme = light ? 'light' : 'dark';
+    root.classList.toggle('lefty', !!state.lefty);
+    $('#theme-color').content = light ? '#fff8f4' : '#18130e';
+    // In the Android app the status bar icons must turn dark on a light page (ThemePlugin.java)
+    const cap = globalThis.Capacitor;
+    if (cap?.isNativePlatform?.() && (cap.PluginHeaders || []).some(h => h.name === 'Theme')) {
+      cap.nativePromise('Theme', 'set', { light }).catch(() => {});
+    }
+  }
+  prefersLight.addEventListener('change', applyDisplay);
+
+  function renderDisplaySettings() {
+    $('#display-setting').innerHTML = `
+      <div class="setting-text"><b>Theme</b><small>Light is easier to read in daylight</small></div>
+      ${seg('theme', [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Like the phone']], state.theme)}
+      <label class="check"><input type="checkbox" id="lefty"${state.lefty ? ' checked' : ''}><span>Left-handed
+        <small>mirrors the chord diagrams and the fretboard</small></span></label>`;
   }
 
   /* ---------------- render: circle of fifths ---------------- */
@@ -1034,6 +1095,14 @@
       case 'fb-box': if (el.closest('#lead')) setJamTab('fretboard'); state.fb.box = Number(v); renderFB(); renderTabsView(); save(); break;
       case 'fb-frets': state.fb.frets = Number(v); renderFB(); save(); break;
       case 'lib-mode': state.lib.mode = v; renderLibrary(); save(); break;
+      case 'fav': {
+        const i = state.fav.indexOf(v);
+        if (i < 0) state.fav.push(v); else state.fav.splice(i, 1);
+        renderLibrary();
+        save();
+        break;
+      }
+      case 'theme': state.theme = v; applyDisplay(); renderDisplaySettings(); save(); break;
       case 'lib-type': state.lib.type = v; renderLibrary(); save(); break;
       case 'lib-root': state.lib.root = Number(v); renderLibrary(); save(); break;
       case 'circle': {
@@ -1133,6 +1202,7 @@
     }
     else if (id === 'scaleSel') { state.scaleId = e.target.value; clampBox(); refresh(); }
     else if (id === 'easy') { state.easy = e.target.checked; refresh(); }
+    else if (id === 'lefty') { state.lefty = e.target.checked; applyDisplay(); save(); }
   });
 
   /* ---------------- page size slider ---------------- */
@@ -1145,7 +1215,10 @@
     $('#ui-scale-val').textContent = state.uiScale + '%';
     save();
   }
-  document.addEventListener('input', e => { if (e.target.id === 'ui-scale') setScale(Number(e.target.value)); });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'ui-scale') setScale(Number(e.target.value));
+    else if (e.target.id === 'lib-q') { libQuery = e.target.value; renderLibrary(); }
+  });
 
   document.addEventListener('keydown', e => {
     if (state.view !== 'jam' || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
@@ -1186,6 +1259,8 @@
   const foldIntros = () => $$('details.intro').forEach(d => { d.open = !phone.matches; });
   phone.addEventListener('change', foldIntros);
   foldIntros();
+  applyDisplay();
+  renderDisplaySettings();
   initHistory();
   setScale(state.uiScale);
   refresh();

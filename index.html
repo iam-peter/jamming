@@ -6,14 +6,18 @@
   <title>Jamming</title>
   <meta name="description" content="An interactive guitar book: notes, chords and what fits – explained without music theory.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
-  <meta name="theme-color" content="#18130e">
+  <meta name="theme-color" content="#18130e" id="theme-color">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Apply the saved page size before anything is drawn, so the page doesn't jump
     try {
-      const s = JSON.parse(localStorage.getItem('jamming.v1') || '{}').uiScale;
+      const saved = JSON.parse(localStorage.getItem('jamming.v1') || '{}'), s = saved.uiScale;
       if (s) document.documentElement.style.setProperty('--ui-scale', s / 100);
+      // …and the theme, so a light page doesn't flash dark first
+      const light = saved.theme === 'light' || (saved.theme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
+      document.documentElement.dataset.theme = light ? 'light' : 'dark';
+      if (saved.lefty) document.documentElement.classList.add('lefty');
     } catch (e) { /* no saved size */ }
   </script>
 </head>
@@ -152,6 +156,9 @@
           Numbers in the dots = which finger (1 index, 2 middle, 3 ring, 4 pinky). <span class="dot-ex root"></span> = root note,
           <b>×</b> = don’t play the string, <b>○</b> = play it open. The number left of the diagram is the fret it starts on.</p>
       </details>
+      <div class="lib-search">
+        <input type="search" id="lib-q" placeholder="Find a chord – Am7, F♯m, B♭ …" aria-label="Find a chord by name" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
       <div class="panel" id="library-controls"></div>
       <div class="chord-grid" id="library"></div>
     </section>
@@ -315,6 +322,7 @@
         </div>
         <div class="btn-row"><button class="btn" data-act="ui-scale-reset">Reset to 100%</button></div>
       </div>
+      <div class="panel setting" id="display-setting"></div>
       <h2 class="list-head">Coach</h2>
       <div class="panel setting" id="voice-setting"></div>
       <h2 class="list-head">About</h2>

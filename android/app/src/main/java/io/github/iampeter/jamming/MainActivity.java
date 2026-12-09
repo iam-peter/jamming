@@ -12,6 +12,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // The coach's voice: Gemini Nano on the phone (CoachPlugin.java)
         registerPlugin(CoachPlugin.class);
+        // Dark or light icons in the system bars, to match the page (ThemePlugin.java)
+        registerPlugin(ThemePlugin.class);
         super.onCreate(savedInstanceState);
 
         // Both hands are on the guitar: the screen must not dim or lock while the

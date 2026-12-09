@@ -30,6 +30,7 @@
   --accent: var(--md-primary);
   --scale: #4b8bf5;
   --hit: #34d17a;
+  --ink: #fff;   /* the strongest line colour: white on dark, near-black on light */
   --radius: 16px;
   --mono: ui-monospace, 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -267,7 +268,7 @@ pre.tab {
   font-family: var(--mono); font-size: 1.15rem; line-height: 1.4; font-weight: 500; background: var(--md-surface-container-lowest); border: 1px solid var(--line);
   border-radius: 12px; padding: 1rem 1.2rem; overflow-x: auto; margin: .6rem 0; color: var(--text);
 }
-pre.tab .tb.on { background: color-mix(in srgb, var(--accent) 26%, transparent); color: #fff; border-radius: 3px; }
+pre.tab .tb.on { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--ink); border-radius: 3px; }
 .licks { display: grid; grid-template-columns: 1fr; gap: 1rem; }
 .lick { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: .8rem;  min-width: 0; }
 .lick > b { font-size: 1.15rem; }
@@ -412,7 +413,7 @@ pre.tab .tab-label { color: var(--accent); font-family: system-ui, sans-serif; f
 .tz-tri.key:hover polygon { fill: color-mix(in srgb, var(--c) 48%, var(--panel)); }
 .tz-edge { fill: none; pointer-events: none; stroke-linejoin: round; }
 .tz-edge.near { stroke: var(--hit); stroke-width: 3; stroke-dasharray: 6 4; }
-.tz-edge.sel { stroke: #fff; stroke-width: 3; }
+.tz-edge.sel { stroke: var(--ink); stroke-width: 3; }
 .tz-tri.sel polygon { fill: var(--accent); }
 .tz-tri.sel.key polygon { fill: var(--c); }
 .tz-name { fill: var(--muted); font-size: 11.5px; font-weight: 700; pointer-events: none;
@@ -425,15 +426,15 @@ pre.tab .tab-label { color: var(--accent); font-family: system-ui, sans-serif; f
 .tz-dot.on circle { fill: var(--hit); stroke: #06210f; }
 .tz-dot.on text { fill: #06210f; }
 .tz-dot, .tz-route, .tz-step { pointer-events: none; }
-.tz-route { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
-.tz-step circle { fill: #fff; }
-.tz-step text { fill: #111; font-size: 10.5px; font-weight: 800; }
+.tz-route { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
+.tz-step circle { fill: var(--ink); }
+.tz-step text { fill: var(--bg); font-size: 10.5px; font-weight: 800; }
 .tz-legend { margin-top: .6rem; }
 .tz-sw { display: inline-block; width: 1rem; height: 1rem; border-radius: 4px; }
 .tz-sw.key { background: color-mix(in srgb, var(--accent) 40%, var(--panel)); }
-.tz-sw.sel { background: var(--accent); border: 2px solid #fff; }
+.tz-sw.sel { background: var(--accent); border: 2px solid var(--ink); }
 .tz-sw.near { border: 2px dashed var(--hit); }
-.tz-sw.route { height: 3px; background: #fff; }
+.tz-sw.route { height: 3px; background: var(--ink); }
 .tz-help { font-size: 1rem; margin-top: .6rem; }
 .tz-help li { margin: .35rem 0; }
 .tz-now { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; }

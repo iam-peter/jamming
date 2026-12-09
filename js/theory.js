@@ -91,6 +91,28 @@ const T = (() => {
     return out;
   }
 
+  // Other ways people write chord types
+  const TYPE_ALIAS = { maj: '', major: '', min: 'm', minor: 'm', '-': 'm', M7: 'maj7', 'Δ': 'maj7', min7: 'm7', '-7': 'm7',
+    dom7: '7', sus: 'sus4', '2': 'sus2', '4': 'sus4', o: 'dim', '°': 'dim', o7: 'dim7', '°7': 'dim7', '+': 'aug',
+    'ø': 'm7b5', m7b5: 'm7b5', 'm7♭5': 'm7b5', 'min7b5': 'm7b5', add2: 'add9', '7sus': '7sus4' };
+  /**
+   * A chord name as someone types it: "Am7", "f#m", "Bb", "C maj7".
+   * Returns { root, type, flats } – type is null when only the note was given
+   * or the rest isn't a chord type this book knows – or null if it isn't a chord name at all.
+   */
+  function parseChordName(text) {
+    const m = /^\s*([A-Ga-g])\s*([#♯b♭]?)\s*(.*?)\s*$/.exec(String(text));
+    if (!m) return null;
+    const acc = m[2] === '#' || m[2] === '♯' ? 1 : m[2] ? -1 : 0;
+    const root = mod(LETTER_PC[LETTERS.indexOf(m[1].toUpperCase())] + acc);
+    const rest = m[3].replace(/\s+/g, '').replace(/♭/g, 'b').replace(/♯/g, '#');
+    const lower = rest.toLowerCase();
+    // "M7" (capital) means major 7th, "m7" minor 7th – so the exact spelling is tried first
+    const type = rest in CHORD_TYPES ? rest : rest in TYPE_ALIAS ? TYPE_ALIAS[rest]
+      : lower in CHORD_TYPES ? lower : lower in TYPE_ALIAS ? TYPE_ALIAS[lower] : null;
+    return { root, type: rest === '' ? null : type, flats: acc < 0, unknown: rest !== '' && type === null };
+  }
+
   const chordName = (root, type, flats) => niceNote(root, flats) + (TYPE_SYMBOL[type] ?? type);
   const chordPcs = (root, type) => CHORD_TYPES[type].iv.map(i => mod(root + i));
 
@@ -527,7 +549,7 @@ const T = (() => {
   return {
     SHARP, FLAT, OPEN, STRING_NAMES, INTERVAL, DEGREE_COLOR, ROLE, CHORD_TYPES, TYPE_ORDER, SCALES, GENRES, FAMILY, FAMOUS,
     PICKING, GENRE_PICK,
-    mod, useFlats, pretty, noteName, niceNote, chordName, chordSpelling, chordPcs, simplify, parseRoman, prettyRoman,
+    mod, useFlats, pretty, noteName, niceNote, chordName, chordSpelling, parseChordName, chordPcs, simplify, parseRoman, prettyRoman,
     parseProgression, parseLick,
   };
 })();

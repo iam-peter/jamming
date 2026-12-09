@@ -110,3 +110,37 @@ test('capo: the lowest fret wins a tie, and types are kept', () => {
   // F – B♭ – C: fret 1 gives E – A – B (2), fret 3 D – G – A (3), fret 5 C – F – G (2), fret 8 is out of reach
   assert.equal(Capo.suggest([{ root: F, type: '' }, { root: 10, type: '' }, { root: C, type: '' }]).fret, 3);
 });
+
+test('a typed chord name is understood', () => {
+  const p = t => { const r = T.parseChordName(t); return r && [r.root, r.type]; };
+  assert.deepEqual(p('Am7'), [9, 'm7']);
+  assert.deepEqual(p('f#m'), [6, 'm']);
+  assert.deepEqual(p('F♯m'), [6, 'm']);
+  assert.deepEqual(p('Bb'), [10, null]);
+  assert.deepEqual(p(' c  maj7 '), [0, 'maj7']);
+  assert.deepEqual(p('CM7'), [0, 'maj7']);
+  assert.deepEqual(p('Cm7'), [0, 'm7']);
+  assert.deepEqual(p('Dmin'), [2, 'm']);
+  assert.deepEqual(p('E7sus4'), [4, '7sus4']);
+  assert.deepEqual(p('Bm7b5'), [11, 'm7b5']);
+  assert.deepEqual(p('G+'), [7, 'aug']);
+  assert.deepEqual(p('Gdim'), [7, 'dim']);
+  assert.deepEqual(p('g'), [7, null]);
+});
+
+test('a flat in the name is kept, nonsense is not a chord', () => {
+  assert.equal(T.parseChordName('Ebm').flats, true);
+  assert.equal(T.parseChordName('D#m').flats, false);
+  assert.equal(T.parseChordName('hello'), null);
+  assert.equal(T.parseChordName(''), null);
+  const odd = T.parseChordName('Cxyz');
+  assert.equal(odd.type, null);
+  assert.equal(odd.unknown, true);
+});
+
+test('every chord type the book knows can be typed by its own name', () => {
+  for (const type of Object.keys(T.CHORD_TYPES)) {
+    if (!type) continue;
+    assert.equal(T.parseChordName('A' + type).type, type, type);
+  }
+});

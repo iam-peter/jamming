@@ -36,14 +36,16 @@ explained without music theory.
   can walk a progression one smooth step at a time, see what stays and what
   moves between chords, get ideas for the next chord, or let “Surprise me”
   walk a path for you. **All Chords** lists every chord type in every key,
-  with fingerings.
+  with fingerings; type a name such as Am7 to find a chord, and mark
+  favourites with ★.
 
 On a phone the Jam page shows one part at a time (Chord, Fretboard, Rhythm,
 Solo) and folds the setup into one line.
 
 It looks and works like an Android app (Material 3): a bottom navigation bar
 on phones, a side rail on wide screens, and a **Size** setting under ⚙ that
-scales everything.
+scales everything. Settings also has a light theme for daylight and a
+left-handed mode that mirrors the chord diagrams and the fretboard.
 
 Plain HTML, CSS and JavaScript – no build step. Open `index.html` in a browser.
 

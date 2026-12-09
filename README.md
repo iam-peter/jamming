@@ -10,9 +10,10 @@ explained without music theory.
   Strumming and picking patterns for every style, and **Check my chord**:
   strum and the app tells you, string by string, what to fix.
   **Play along** shows the current and next chord big and moves on when it
-  hears you change chords – no fixed tempo. The **Camera coach** watches your
-  fretting hand (Google MediaPipe, on the device) and says which finger to
-  move – and with **Listen too** it hears each strum, so a string that
+  hears you change chords – no fixed tempo. The **Camera coach** finds and follows
+  the guitar neck by itself, counts the frets from your hand on the chord,
+  watches your fretting hand (Google MediaPipe, on the device) and says which
+  finger to move – and with **Listen too** it hears each strum, so a string that
   doesn't ring is traced to the finger that's in the way. On phones with
   Gemini Nano (Settings → Coach), a **coach's voice** sums up each strum in
   one or two friendly sentences – on the phone, from the measured facts only.

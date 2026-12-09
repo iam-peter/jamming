@@ -91,3 +91,27 @@ test('the fretting hand is the one on the neck', () => {
   assert.equal(Neck.frettingHand(cal, [strumming, onNeck]), 1);
   assert.equal(Neck.frettingHand(cal, [strumming]), -1);
 });
+
+test('the fret numbering is found from the hand holding a chord', () => {
+  // The neck's outline is right but it was counted from fret 2 (what we call the nut is really fret 2)
+  const wrongTaps = Neck.shiftTaps(TAPS, -2);
+  // The hand plays C correctly on the real neck (TAPS)
+  const { lm } = hand({ 1: [4, 1], 2: [2, 2], 3: [1, 3] });
+  const r = Neck.bestOffset(wrongTaps, lm, C);
+  assert.equal(r.shift, 2);
+  assert.equal(r.score, 3);
+  assert.ok(r.second < 3);
+  // shifting back gives the real neck
+  const fixed = Neck.shiftTaps(wrongTaps, 2);
+  fixed.forEach((p, i) => assert.ok(Math.hypot(p[0] - TAPS[i][0], p[1] - TAPS[i][1]) < 1e-9));
+});
+
+test('fret counting only needs the right fret, not the right string', () => {
+  const wrongTaps = Neck.shiftTaps(TAPS, -2);
+  // C chord held right, but the camera puts every fingertip one string too thin
+  const { lm } = hand({ 1: [5, 1], 2: [3, 2], 3: [2, 3] });
+  const r = Neck.bestOffset(wrongTaps, lm, C);
+  assert.equal(r.shift, 2);
+  assert.equal(r.score, 3);
+  assert.ok(r.second < 3);
+});

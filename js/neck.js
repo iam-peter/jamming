@@ -94,13 +94,16 @@ const Neck = (() => {
     return len ? Math.acos(Math.max(-1, Math.min(1, dot / len))) * 180 / Math.PI : 0;
   }
 
-  /** Of several detected hands, the one whose fingertips are on the neck (the fretting hand). */
-  function frettingHand(cal, hands) {
+  /**
+   * Of several detected hands, the one whose fingertips are on the neck (the fretting hand).
+   * loose: the frets aren't counted yet, so the real nut may lie a few frets beyond the assumed one.
+   */
+  function frettingHand(cal, hands, loose = false) {
     let best = -1, bestScore = 0;
     hands.forEach((lm, h) => {
       const score = [1, 2, 3, 4].filter(k => {
         const p = locate(cal, [lm[TIP[k]].x, lm[TIP[k]].y]);
-        return p.fretPos < 9 && p.v > -0.4 && p.v < 1.4 && p.u > -0.03;
+        return p.fretPos < 9 && p.v > -0.4 && p.v < 1.4 && p.u > (loose ? -0.35 : -0.03);
       }).length;
       if (score > bestScore) { best = h; bestScore = score; }
     });
@@ -143,6 +146,42 @@ const Neck = (() => {
     return out;
   }
 
+  /**
+   * The same neck with the frets numbered `j` higher: what these taps called fret m is really fret m + j.
+   * (Finding the neck automatically can get the outline right but count the frets from the wrong one.)
+   */
+  function shiftTaps(taps, j) {
+    const cal = calibrate(taps);
+    if (!cal || !j) return taps;
+    return [apply(cal.toPic, [U(-j), 0]), apply(cal.toPic, [U(-j), 1]), apply(cal.toPic, [U(CAL_FRET - j), 0]), apply(cal.toPic, [U(CAL_FRET - j), 1])];
+  }
+
+  /**
+   * Which numbering makes the fretting hand fit the chord? Tries shifts −5…+5 and counts the
+   * fingers that sit in the chord's fret. Only the fret counts, not the string: along the neck the
+   * camera is much more precise (a fret is 30–60 px wide, the strings are ~10 px apart).
+   * Returns { shift, score, second, fingers } (score = fingers in the right fret with the best shift).
+   */
+  function bestOffset(taps, lm, voicing) {
+    const fingers = new Set(voicing.fingers.filter(Boolean)).size;
+    const scores = [];
+    for (let j = -5; j <= 5; j++) {
+      const cal = calibrate(shiftTaps(taps, j));
+      if (!cal) continue;
+      let score = 0;
+      for (let k = 1; k <= 4; k++) {
+        const s = voicing.fingers.indexOf(k);
+        if (s < 0) continue;
+        const want = voicing.frets[s], p = locate(cal, [lm[TIP[k]].x, lm[TIP[k]].y]);
+        if (p.v > -0.3 && p.v < 1.3 && p.fretPos > want - 1.15 && p.fretPos <= want + 0.3) score++;
+      }
+      scores.push({ shift: j, score });
+    }
+    if (!scores.length) return null;
+    scores.sort((a, b) => b.score - a.score || Math.abs(a.shift) - Math.abs(b.shift));
+    return { ...scores[0], second: scores[1]?.score ?? 0, fingers };
+  }
+
   /** Where each finger's tip and last joint are on the neck, and how bent it is: [{ finger, tip, dip, bend }]. */
   function places(cal, lm, world) {
     return [1, 2, 3, 4].map(k => ({
@@ -153,5 +192,5 @@ const Neck = (() => {
     }));
   }
 
-  return { U, calibrate, locate, grid, target, tipBend, frettingHand, check, places, homography, apply, TIP, DIP, FINGER_NAMES, STRING_NAMES };
+  return { U, calibrate, locate, grid, target, tipBend, frettingHand, check, places, shiftTaps, bestOffset, homography, apply, TIP, DIP, FINGER_NAMES, STRING_NAMES };
 })();

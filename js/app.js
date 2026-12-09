@@ -789,8 +789,25 @@
     else if (e.key === 'ArrowLeft') { e.preventDefault(); selectChord(selIdx() - 1); }
   });
 
+  /* ---------------- keep the screen on ---------------- */
+  // Both hands are on the guitar, so the screen must not dim while the page is open.
+  // The Android app does this natively (MainActivity); in a browser the Screen Wake
+  // Lock API does it. The browser drops the lock whenever the page is hidden, so it
+  // is asked for again each time the page comes back.
+  let wakeLock = null, wakeAsking = false;
+  async function keepAwake() {
+    if (wakeAsking || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return;
+    wakeAsking = true; // one request at a time: a tap while the first is still open must not ask again
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* not allowed here – the screen may dim */ }
+    wakeAsking = false;
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+  // Some browsers only grant it after the first tap
+  document.addEventListener('pointerdown', keepAwake, { passive: true });
+
   /* ---------------- go ---------------- */
   if (state.progIndex === 'custom' && !state.custom.tokens.length) state.progIndex = 0;
+  keepAwake();
   $('#app-version').textContent = VERSION;
   // The play-along moves through the progression: keep the Jam page on the same chord
   Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });

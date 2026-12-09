@@ -402,6 +402,54 @@ pre.tab .tab-label { color: var(--accent); font-family: system-ui, sans-serif; f
 .famous-btn b { display: block; font-size: 1.3rem; margin-bottom: .15rem; }
 .famous-btn small { color: var(--muted); font-size: .98rem; }
 
+/* ---------- chord map (Tonnetz) ---------- */
+.tz-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); gap: 0 1.2rem; align-items: start; }
+.tz-svg { width: 100%; height: auto; display: block; touch-action: manipulation; }
+.tz-tri polygon { fill: var(--bg2); stroke: var(--panel); stroke-width: 2; cursor: pointer; transition: fill .15s; }
+.tz-tri.min polygon { fill: var(--md-surface-container-lowest); }
+.tz-tri:hover polygon { fill: var(--panel2); }
+.tz-tri.key polygon { fill: color-mix(in srgb, var(--c) 32%, var(--panel)); }
+.tz-tri.key:hover polygon { fill: color-mix(in srgb, var(--c) 48%, var(--panel)); }
+.tz-edge { fill: none; pointer-events: none; stroke-linejoin: round; }
+.tz-edge.near { stroke: var(--hit); stroke-width: 3; stroke-dasharray: 6 4; }
+.tz-edge.sel { stroke: #fff; stroke-width: 3; }
+.tz-tri.sel polygon { fill: var(--accent); }
+.tz-tri.sel.key polygon { fill: var(--c); }
+.tz-name { fill: var(--muted); font-size: 11.5px; font-weight: 700; pointer-events: none;
+  paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 3px; stroke-linejoin: round; }
+.tz-name.key, .tz-name.near { fill: var(--text); }
+.tz-name.sel { fill: #111; font-weight: 800; stroke: none; }
+.tz-dot circle { fill: var(--panel2); stroke: var(--line); stroke-width: 1.5; }
+.tz-dot text { fill: var(--muted); font-size: 11px; font-weight: 750; pointer-events: none; }
+.tz-dot.home text { fill: var(--accent); }
+.tz-dot.on circle { fill: var(--hit); stroke: #06210f; }
+.tz-dot.on text { fill: #06210f; }
+.tz-dot, .tz-route, .tz-step { pointer-events: none; }
+.tz-route { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
+.tz-step circle { fill: #fff; }
+.tz-step text { fill: #111; font-size: 10.5px; font-weight: 800; }
+.tz-legend { margin-top: .6rem; }
+.tz-sw { display: inline-block; width: 1rem; height: 1rem; border-radius: 4px; }
+.tz-sw.key { background: color-mix(in srgb, var(--accent) 40%, var(--panel)); }
+.tz-sw.sel { background: var(--accent); border: 2px solid #fff; }
+.tz-sw.near { border: 2px dashed var(--hit); }
+.tz-sw.route { height: 3px; background: #fff; }
+.tz-help { font-size: 1rem; margin-top: .6rem; }
+.tz-help li { margin: .35rem 0; }
+.tz-now { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .35rem; }
+.tz-now .now-chord { color: var(--c); }
+.tz-now .now-diagram { width: 100%; max-width: 16rem; }
+.tz-now .btn-row { justify-content: center; margin-top: .4rem; }
+.tz-card.out { border-top-style: dashed; }
+.tz-card .fam-roman i { font-style: normal; font-weight: 600; font-size: .8rem; color: var(--muted); }
+.tz-go, .tz-go:hover { background: none; border: 0; color: var(--text); padding: 0; cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: .25em; }
+.tz-label { font-size: 1.05rem; }
+.tz-card small.tz-vl { min-height: 0; color: var(--text); font-size: .9rem; }
+.tz-vl small, .tz-link small { color: var(--muted); }
+.tz-chips { gap: .5rem; }
+.tz-link { font-size: .85rem; color: var(--muted); max-width: 9rem; text-align: center; line-height: 1.3; }
+.tz-link b { color: var(--hit); }
+
 /* ---------- learn ---------- */
 .learn { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr)); gap: 0 1.2rem; }
 .lesson { padding: 1.4rem 1.6rem; }
@@ -426,7 +474,7 @@ pre.tab .tab-label { color: var(--accent); font-family: system-ui, sans-serif; f
 
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
-  .jam-main, .circle-panel, .lead-grid { grid-template-columns: 1fr; }
+  .jam-main, .circle-panel, .lead-grid, .tz-layout { grid-template-columns: 1fr; }
   #view-jam .jam-main { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {

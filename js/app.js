@@ -16,6 +16,7 @@
     tuner: { nav: 'tuner', title: 'Tuner' },
     learn: { nav: 'learn', title: 'Learn' },
     circle: { nav: 'learn', title: 'Learn' },
+    explore: { nav: 'learn', title: 'Learn' },
     settings: { nav: null, title: 'Settings' },
     play: { nav: null, title: 'Play along' },
     coach: { nav: null, title: 'Camera coach' },
@@ -26,6 +27,7 @@
     fb: { mode: 'both', labels: 'names', box: 0, frets: 15 },
     pick: '', tabMode: 'strum', // picking pattern ('' = the one the style suggests), Tabs page: strum or pick
     voicing: {}, custom: { tokens: [], minor: false }, circleMinor: false,
+    explore: { sel: '' }, // the chord picked on the chord map ('root:type'), '' = the home chord
     lib: { mode: 'type', type: '', root: 0 },
     uiScale: 100, // page size in %, set by the slider in the header
   };
@@ -667,6 +669,122 @@
       <div class="famous">${T.FAMOUS.map((f, i) => `<button class="famous-btn" data-act="famous" data-v="${i}"><b>${f.name}</b><small>${f.note}</small></button>`).join('')}</div>`;
   }
 
+  /* ---------------- render: chord map (Tonnetz) ---------------- */
+  const tzFlats = () => T.useFlats(state.key, state.circleMinor);
+  const tzName = c => T.chordName(c.root, c.type, tzFlats());
+  const tzHome = () => ({ root: state.key, type: state.circleMinor ? 'm' : '' });
+  const tzSel = () => (state.explore.sel ? Explore.fromId(state.explore.sel) : tzHome());
+  const tzColor = c => (Explore.inKey(c, state.key, state.circleMinor) ? T.DEGREE_COLOR[T.mod(c.root - state.key)] : '');
+  /** The chords of my progression as they sit on the map (null for chords that have no triangle). */
+  const tzPath = () => state.custom.tokens.map(r => { const p = T.parseRoman(r); return Explore.asTriad(state.key + p.deg, p.type); });
+
+  /** "C, E stay · G → A (2 frets up)" */
+  function vlText(a, b) {
+    const n = pc => T.niceNote(pc, tzFlats());
+    const { stay, moves } = Explore.voiceLead(a, b);
+    const parts = [];
+    if (stay.length) parts.push(`<b>${stay.map(n).join(', ')}</b> stay${stay.length === 1 ? 's' : ''}`);
+    moves.forEach(m => parts.push(`${n(m.from)} → ${n(m.to)} <small>(${Math.abs(m.by)} fret${Math.abs(m.by) === 1 ? '' : 's'} ${m.by > 0 ? 'up' : 'down'})</small>`));
+    return parts.join(' · ');
+  }
+
+  // A smaller map on phones, so each triangle is big enough to tap
+  const tzNarrow = matchMedia('(max-width: 640px)');
+  tzNarrow.addEventListener('change', () => renderTzMap());
+
+  function renderTzMap() {
+    const flats = tzFlats();
+    $('#tz-map').innerHTML = Explore.svg({
+      key: state.key, sel: tzSel(), path: tzPath(), color: tzColor, cols: tzNarrow.matches ? 6 : 9, rows: 5,
+      name: pc => T.niceNote(pc, flats), chordName: tzName,
+    }) + `
+      <div class="legend tz-legend">
+        <span><i class="tz-sw key"></i>in the key of ${T.niceNote(state.key, flats)}${state.circleMinor ? ' minor' : ' major'}</span>
+        <span><i class="tz-sw sel"></i>picked chord</span>
+        <span><i class="tz-sw near"></i>its neighbours – one note moves</span>
+        <span><i class="tz-sw route"></i>your progression</span>
+      </div>
+      <ul class="circle-help tz-help">
+        <li>Tap a triangle to pick it, then try its neighbours. Walk a path of 4 chords and you have a progression.</li>
+        <li>Left / right = the root moves 5 notes, like on the circle of fifths. That’s the strong “pull home” move.</li>
+        <li>The map repeats: the same chord shows up in several places – they’re all the same chord.</li>
+      </ul>`;
+  }
+
+  function renderTzChord() {
+    const c = tzSel(), inKey = Explore.inKey(c, state.key, state.circleMinor);
+    const r = Explore.roman(c, state.key), deg = T.mod(c.root - state.key);
+    const isHome = Explore.same(c, tzHome());
+    const notes = Explore.triad(c).map(pc => `<span class="note-chip">${T.niceNote(pc, tzFlats())}</span>`).join('');
+    $('#tz-chord').innerHTML = `
+      <div class="tz-now" style="--c:${T.DEGREE_COLOR[deg]}">
+        <div class="now-chord">${tzName(c)}</div>
+        <div class="now-role"><b>${T.prettyRoman(r)}</b> · ${inKey ? T.ROLE[deg] : 'outside the key – a “borrowed” colour'}</div>
+        <div class="now-mood">${T.CHORD_TYPES[c.type].name} – ${T.CHORD_TYPES[c.type].mood.toLowerCase()}</div>
+        <div class="now-diagram">${Chords.diagram(voicingFor(c.root, c.type), c.root)}</div>
+        <div class="cd-foot big">${voiceNav(c.root, c.type)}</div>
+        <div class="note-chips">${notes}</div>
+        <div class="btn-row">
+          <button class="btn primary" data-act="tz-add" data-v="${Explore.id(c)}">+ Add to my progression</button>
+          ${isHome ? '' : `<button class="btn" data-act="tz-home" data-v="${Explore.id(c)}" title="Use this chord as the key">Make it home</button>`}
+        </div>
+      </div>`;
+  }
+
+  function renderTzNext() {
+    const c = tzSel();
+    const all = Explore.suggest(c, state.key, state.circleMinor);
+    const card = x => {
+      const deg = T.mod(x.root - state.key), r = Explore.roman(x, state.key);
+      return `<div class="fam tz-card${x.inKey ? '' : ' out'}" style="--c:${T.DEGREE_COLOR[deg]}">
+        <span class="fam-roman">${T.prettyRoman(r)}${x.inKey ? '' : ' <i>borrowed</i>'}</span>
+        <button class="tz-go" data-act="tz" data-v="${Explore.id(x)}" title="Go to this chord"><b class="fam-name">${tzName(x)}</b></button>
+        ${Chords.diagram(voicingFor(x.root, x.type), x.root)}
+        <b class="tz-label">${x.label}</b>
+        <small>${x.why}</small>
+        <small class="tz-vl">${vlText(Explore.triad(c), Explore.triad(x))}</small>
+        <button class="fam-add" data-act="tz-add" data-v="${Explore.id(x)}">+ add</button></div>`;
+    };
+    const group = (tag, title, sub) => {
+      const xs = all.filter(x => x.tag === tag);
+      return xs.length ? `<h3>${title} <small class="muted">${sub}</small></h3><div class="fam-grid">${xs.map(card).join('')}</div>` : '';
+    };
+    $('#tz-next').innerHTML = `
+      <div class="panel-head"><h2>What could come after ${tzName(c)}?</h2></div>
+      <p class="muted">Tap a chord name to walk there on the map, <b>+ add</b> to put it into your progression.</p>
+      ${group('smooth', 'Smoothest', 'the 3 neighbours on the map – 2 notes stay, 1 moves')}
+      ${group('pull', 'Strongest pull', 'the root jumps by 5 notes')}
+      ${group('key', 'Also in the key', 'the rest of the family')}`;
+  }
+
+  function renderTzBuilder() {
+    const t = state.custom.tokens, flats = T.useFlats(state.key, state.custom.minor);
+    const path = tzPath();
+    const chips = t.map((r, i) => {
+      const p = T.parseRoman(r), root = T.mod(state.key + p.deg);
+      const vl = i && path[i - 1] && path[i] ? `<div class="tz-link" title="What stays, what moves">${vlText(Explore.triad(path[i - 1]), Explore.triad(path[i]))}</div>` : '';
+      return `${vl}<div class="b-chip" style="--c:${T.DEGREE_COLOR[p.deg]}"><b>${T.chordName(root, p.type, flats)}</b><small>${i + 1} · ${T.prettyRoman(r)}</small>
+        <button data-act="remove" data-v="${i}" aria-label="Remove chord">×</button></div>`;
+    }).join('');
+    $('#tz-builder').innerHTML = `
+      <div class="panel-head"><h2>My progression <small>${t.length ? t.length + ' bars · 1 bar per chord' : ''}</small></h2>
+        <div class="btn-row">
+          <button class="btn" data-act="tz-walk" title="A random walk over the map, starting at home">🎲 Surprise me</button>
+          ${t.length ? `<button class="btn" data-act="clear">Clear</button><button class="btn primary" data-act="jam-custom">Open in Jam →</button>` : ''}
+        </div></div>
+      <div class="b-chips tz-chips">${chips || '<p class="muted">Empty – add chords from the map, or let “Surprise me” walk a path for you. Same progression as on the Circle of Fifths page.</p>'}</div>`;
+  }
+
+  function renderExplore() { renderTzMap(); renderTzChord(); renderTzNext(); renderTzBuilder(); }
+
+  /** Move a progression token to a new key so it still names the same chord. */
+  function rebase(tok, oldKey, newKey) {
+    const m = tok.match(/^([b#]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(.*)$/);
+    const deg = T.mod(T.parseRoman(tok).deg + oldKey - newKey);
+    const base = Explore.roman({ root: deg, type: '' }, 0);
+    return (m[2] === m[2].toLowerCase() ? base.toLowerCase() : base) + m[3];
+  }
+
   /* ---------------- render: learn ---------------- */
   function renderLearn() {
     $$('[data-chords]').forEach(el => {
@@ -697,6 +815,7 @@
     renderTabsView();
     renderLibrary();
     renderCircle(); renderFamily(); renderBuilder();
+    renderExplore();
     renderLearn();
   }
 
@@ -755,6 +874,30 @@
         const f = T.FAMOUS[Number(v)];
         state.custom = { tokens: f.p.split(' '), minor: !!f.minor };
         state.circleMinor = !!f.minor;
+        refresh();
+        break;
+      }
+      case 'tz': state.explore.sel = v; renderExplore(); save(); break;
+      case 'tz-add': {
+        if (state.custom.tokens.length >= 16) break;
+        if (!state.custom.tokens.length) state.custom.minor = state.circleMinor;
+        state.custom.tokens.push(Explore.roman(Explore.fromId(v), state.key));
+        state.explore.sel = v; // keep walking from the chord just added
+        refresh();
+        break;
+      }
+      case 'tz-home': {
+        const c = Explore.fromId(v);
+        state.custom.tokens = state.custom.tokens.map(tok => rebase(tok, state.key, c.root));
+        if (state.custom.tokens.length) state.custom.minor = c.type === 'm';
+        state.key = c.root; state.circleMinor = c.type === 'm'; state.explore.sel = '';
+        refresh();
+        break;
+      }
+      case 'tz-walk': {
+        const w = Explore.walk(state.key, state.circleMinor);
+        state.custom = { tokens: w.map(c => Explore.roman(c, state.key)), minor: state.circleMinor };
+        state.explore.sel = Explore.id(w[w.length - 1]);
         refresh();
         break;
       }

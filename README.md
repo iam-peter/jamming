@@ -23,7 +23,11 @@ explained without music theory.
 - **Tuner** – listens through the microphone and tells you whether each
   string is too low, too high or in tune.
 - **Learn** – the theory in plain words, and the circle of fifths with a
-  builder for your own progressions.
+  builder for your own progressions. The **Chord Map** (a Tonnetz) lays all
+  major and minor chords out as triangles: neighbours share two notes, so you
+  can walk a progression one smooth step at a time, see what stays and what
+  moves between chords, get ideas for the next chord, or let “Surprise me”
+  walk a path for you.
 
 It looks and works like an Android app (Material 3): a bottom navigation bar
 on phones, a side rail on wide screens, and a **Size** setting under ⚙ that

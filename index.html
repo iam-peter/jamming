@@ -52,6 +52,7 @@
     <div class="subtabs" id="subtabs" role="tablist" hidden>
       <button role="tab" data-act="view" data-v="learn">Theory</button>
       <button role="tab" data-act="view" data-v="circle">Circle of Fifths</button>
+      <button role="tab" data-act="view" data-v="explore">Chord Map</button>
     </div>
   </header>
 
@@ -148,6 +149,21 @@
         <div class="panel" id="family"></div>
       </div>
       <div class="panel" id="builder"></div>
+    </section>
+
+    <!-- ================= CHORD MAP (Tonnetz) ================= -->
+    <section id="view-explore" class="view">
+      <div class="panel intro">
+        <p>A map for finding your own progressions. <b>Every dot is a note, every triangle is a chord</b> made of its three corners:
+          pointing up = major (happy), pointing down = minor (sad). <b>Neighbouring triangles share two notes</b>, so stepping
+          from one to the next is the smoothest change there is – only one note moves. The coloured patch is the chord family of your key.</p>
+      </div>
+      <div class="tz-layout">
+        <div class="panel tz-panel" id="tz-map"></div>
+        <div class="panel" id="tz-chord"></div>
+      </div>
+      <div class="panel" id="tz-next"></div>
+      <div class="panel" id="tz-builder"></div>
     </section>
 
     <!-- ================= LEARN ================= -->
@@ -285,6 +301,7 @@
   <script src="js/theory.js"></script>
   <script src="js/pitch.js"></script>
   <script src="js/chords.js"></script>
+  <script src="js/explore.js"></script>
   <script src="js/fretboard.js"></script>
   <script src="js/mic.js"></script>
   <script src="js/ear.js"></script>

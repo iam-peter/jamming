@@ -33,6 +33,8 @@
     fb: { mode: 'both', labels: 'names', box: 0, frets: 15 },
     pick: '', tabMode: 'strum', // picking pattern ('' = the one the style suggests), Tabs page: strum or pick
     voicing: {}, custom: { tokens: [], minor: false }, circleMinor: false,
+    saved: [],   // progressions kept for later: [{ tokens, minor, key }]
+    tempo: {},   // the beat's speed per style, where it was changed: { blues: 80 }
     explore: { sel: '' }, // the chord picked on the chord map ('root:type'), '' = the home chord
     lib: { mode: 'type', type: '', root: 0 },
     uiScale: 100, // page size in %, set by the slider in the header
@@ -58,6 +60,7 @@
     if (!T.SCALES[d.scaleId]) d.scaleId = 'minorPent';
     if (!(d.lib.type in T.CHORD_TYPES)) d.lib.type = '';
     if (!Array.isArray(d.custom.tokens)) d.custom = { tokens: [], minor: false };
+    d.saved = Array.isArray(d.saved) ? d.saved.filter(p => p && Array.isArray(p.tokens) && p.tokens.length) : [];
     d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
     if (!PAGES[d.view]?.nav) d.view = 'jam'; // pages on top (Settings, Play along) aren't reopened
     if (PAGES[d.learnPage]?.nav !== 'learn') d.learnPage = 'learn';
@@ -78,6 +81,72 @@
         scales: customScales(state.custom.minor), note: 'Your own progression – built on the Circle of Fifths page.' };
     }
     return g.progressions[state.progIndex] || g.progressions[0];
+  }
+
+  /* ---------------- saved progressions ---------------- */
+  const MAX_SAVED = 30;
+  const sameProg = (a, b) => a.minor === b.minor && a.key === b.key && a.tokens.join(' ') === b.tokens.join(' ');
+  const currentProg = () => ({ tokens: [...state.custom.tokens], minor: state.custom.minor, key: state.key });
+  /** Where the progression being built is in the saved list, or -1. */
+  const savedIndex = () => (state.custom.tokens.length ? state.saved.findIndex(p => sameProg(p, currentProg())) : -1);
+  /** A saved progression is called by its chords: "Am – F – C – G". */
+  function progName(p) {
+    const flats = T.useFlats(p.key, p.minor);
+    const names = p.tokens.map(r => { const c = T.parseRoman(r); return T.chordName(T.mod(p.key + c.deg), c.type, flats); });
+    return names.slice(0, 6).join(' – ') + (names.length > 6 ? ' …' : '');
+  }
+  /** Loading replaces the progression being built – ask first if that one isn't saved. */
+  function loadSaved(i) {
+    const p = state.saved[i];
+    if (!p) return false;
+    if (state.custom.tokens.length && savedIndex() < 0
+      && !window.confirm('Replace the progression you are building? It isn’t saved.')) return false;
+    state.custom = { tokens: [...p.tokens], minor: p.minor };
+    state.key = p.key;
+    state.circleMinor = p.minor;
+    state.progIndex = 'custom';
+    return true;
+  }
+  /** The "Save" button and the list of saved progressions, shown under both builders. */
+  function savedHTML() {
+    const at = savedIndex(), can = state.custom.tokens.length && at < 0 && state.saved.length < MAX_SAVED;
+    const rows = state.saved.map((p, i) => `<div class="sv-row${i === at ? ' on' : ''}">
+        <span class="sv-name"><b>${progName(p)}</b><small>${p.tokens.length} bars · key of ${T.niceNote(p.key, T.useFlats(p.key, p.minor))}${p.minor ? ' minor' : ''}</small></span>
+        <button class="btn" data-act="saved-open" data-v="${i}">Open in Jam</button>
+        <button class="icon-btn" data-act="saved-del" data-v="${i}" aria-label="Delete ${progName(p)}">×</button></div>`).join('');
+    return `<div class="sv">
+      <div class="panel-head"><h3>Saved progressions</h3>
+        ${state.custom.tokens.length ? `<button class="btn" data-act="saved-add"${can ? '' : ' disabled'}>${at >= 0 ? '✓ Saved' : 'Save this one'}</button>` : ''}</div>
+      ${rows || '<p class="muted">None yet. Build a progression and tap <b>Save this one</b> to keep it.</p>'}</div>`;
+  }
+
+  /* ---------------- the silent beat ---------------- */
+  const bpm = () => state.tempo[state.genreId] || genre().bpm;
+  let beatAt = 0, beatRaf = 0; // start time, 0 = off
+  /** Start/stop and speed, shown under every strumming and picking pattern. */
+  const beatCtl = () => `<div class="beat-ctl">
+      <button class="btn${beatAt ? ' primary' : ''}" data-act="beat">${beatAt ? '■ Stop' : '▶ Show the beat'}</button>
+      <button class="btn" data-act="beat-bpm" data-v="-5" aria-label="Slower">−</button>
+      <span class="beat-bpm"><b>${bpm()}</b> BPM</span>
+      <button class="btn" data-act="beat-bpm" data-v="5" aria-label="Faster">+</button>
+      <span class="muted small">a light, no sound</span></div>`;
+  const paintBeatCtl = () => $$('.beat-ctl').forEach(el => { el.outerHTML = beatCtl(); });
+  function beatFrame(now) {
+    if (!beatAt) return;
+    const swing = !!genre().groove.swing;
+    $$('.strum-row, .pick-row').forEach(row => {
+      if (!row.offsetParent) return; // not on screen
+      const on = Beat.cell(now - beatAt, bpm(), row.children.length, swing);
+      [...row.children].forEach((c, i) => c.classList.toggle('now', i === on));
+    });
+    beatRaf = requestAnimationFrame(beatFrame);
+  }
+  function setBeat(on) {
+    cancelAnimationFrame(beatRaf);
+    beatAt = on ? performance.now() : 0;
+    if (on) beatRaf = requestAnimationFrame(beatFrame);
+    else $$('.strum-cell.now, .pick-cell.now').forEach(c => c.classList.remove('now'));
+    paintBeatCtl();
   }
 
   const voicingList = (root, type) => Chords.getVoicings(root, type);
@@ -191,7 +260,7 @@
     const used = [...new Set(pattern.replace(/-/g, ''))];
     return `<div class="strum-row ${has16 ? 'sixteen' : ''}">${cells}</div>
       <div class="strum-legend">${used.map(c => `<span>${STRUM_INFO[c]}</span>`).join('')}
-        <span>Count out loud: “${has16 ? '1 e & a 2 e & a …' : '1 & 2 & 3 & 4 &'}”</span></div>`;
+        <span>Count out loud: “${has16 ? '1 e & a 2 e & a …' : '1 & 2 & 3 & 4 &'}”</span></div>${beatCtl()}`;
   }
 
   /* ---------------- play-along ---------------- */
@@ -300,7 +369,7 @@
     return `<div class="pick-row">${cells}</div>
       <div class="strum-legend"><span><b>B</b> bass · <b>b</b> other bass</span><span><b>3 2 1</b> = G, B, high e string</span><span><b>+</b> together</span></div>
       <div class="strum-legend"><span>Fingers: <b>T</b> thumb · <b>i</b> index · <b>m</b> middle · <b>a</b> ring</span>
-        ${genre().groove.swing ? '<span>Swing it: long – short, long – short</span>' : ''}</div>`;
+        ${genre().groove.swing ? '<span>Swing it: long – short, long – short</span>' : ''}</div>${beatCtl()}`;
   }
 
   /** One tab column per step: the fret to pluck on each string ('' = nothing). */
@@ -380,6 +449,7 @@
     state.view = view;
     if (PAGES[view].nav === 'learn') state.learnPage = view;
     if (view === 'practice') renderPractice(); // the log may have grown since it was drawn
+    if (beatAt) setBeat(false);
     renderNav();
     if (PAGES[view].nav) save();
     window.scrollTo({ top: 0 });
@@ -430,7 +500,9 @@
     const keys = Array.from({ length: 12 }, (_, pc) =>
       `<button class="key${pc === state.key ? ' active' : ''}" data-act="key" data-v="${pc}">${T.niceNote(pc, T.useFlats(pc, minor))}${minor ? '<i>m</i>' : ''}</button>`).join('');
     const progOpts = g.progressions.map((p, i) => `<option value="${i}"${state.progIndex === i ? ' selected' : ''}>${p.name}</option>`).join('') +
-      (state.custom.tokens.length ? `<option value="custom"${state.progIndex === 'custom' ? ' selected' : ''}>★ My progression (${state.custom.tokens.length} bars)</option>` : '');
+      (state.custom.tokens.length && savedIndex() < 0 ? `<option value="custom"${state.progIndex === 'custom' ? ' selected' : ''}>★ My progression (${state.custom.tokens.length} bars)</option>` : '') +
+      (state.saved.length ? `<optgroup label="Saved">${state.saved.map((p, i) =>
+        `<option value="saved:${i}"${state.progIndex === 'custom' && i === savedIndex() ? ' selected' : ''}>★ ${progName(p)}</option>`).join('')}</optgroup>` : '');
     const opt = k => `<option value="${k}"${k === state.scaleId ? ' selected' : ''}>${T.SCALES[k].name}</option>`;
     const others = Object.keys(T.SCALES).filter(k => !R.scales.includes(k));
     // The whole setup in one line – all a phone shows until it is tapped
@@ -485,7 +557,7 @@
   function renderProgression() {
     const g = genre(), cur = selIdx();
     $('#progression').innerHTML = `
-      <div class="panel-head"><h2>${R.def.name} <small>${keyName()} · ${R.bars.length} bars, then repeat · around ${g.bpm} BPM</small></h2>
+      <div class="panel-head"><h2>${R.def.name} <small>${keyName()} · ${R.bars.length} bars, then repeat · around ${bpm()} BPM</small></h2>
         <button class="btn primary pl-open" data-act="play-along"><svg class="ic"><use href="#i-play_arrow"/></svg>Play along</button></div>
       ${R.def.note ? `<p class="muted">${R.def.note}</p>` : ''}
       <div class="bars">${R.bars.map((bar, bi) => `<div class="bar"><span class="bar-n">${bi + 1}</span>${bar.map(ci => {
@@ -777,7 +849,8 @@
         ${t.length ? `<div class="btn-row"><button class="btn primary" data-act="jam-custom">Open in Jam →</button><button class="btn" data-act="clear">Clear</button></div>` : ''}</div>
       <div class="b-chips">${chips || '<p class="muted">Empty – add chords from the family above, or start from a famous progression:</p>'}</div>
       <h3>Famous progressions <small class="muted">click to load, works in any key</small></h3>
-      <div class="famous">${T.FAMOUS.map((f, i) => `<button class="famous-btn" data-act="famous" data-v="${i}"><b>${f.name}</b><small>${f.note}</small></button>`).join('')}</div>`;
+      <div class="famous">${T.FAMOUS.map((f, i) => `<button class="famous-btn" data-act="famous" data-v="${i}"><b>${f.name}</b><small>${f.note}</small></button>`).join('')}</div>
+      ${savedHTML()}`;
   }
 
   /* ---------------- render: chord map (Tonnetz) ---------------- */
@@ -883,7 +956,8 @@
           <button class="btn" data-act="tz-walk" title="A random walk over the map, starting at home">🎲 Surprise me</button>
           ${t.length ? `<button class="btn" data-act="clear">Clear</button><button class="btn primary" data-act="jam-custom">Open in Jam →</button>` : ''}
         </div></div>
-      <div class="b-chips tz-chips">${chips || '<p class="muted">Empty – add chords from the map, or let “Surprise me” walk a path for you. Same progression as on the Circle of Fifths page.</p>'}</div>`;
+      <div class="b-chips tz-chips">${chips || '<p class="muted">Empty – add chords from the map, or let “Surprise me” walk a path for you. Same progression as on the Circle of Fifths page.</p>'}</div>
+      ${savedHTML()}`;
   }
 
   function renderExplore() { renderTzMap(); renderTzChord(); renderTzNext(); renderTzBuilder(); }
@@ -1015,6 +1089,27 @@
         refresh();
         break;
       }
+      case 'saved-add':
+        if (state.custom.tokens.length && savedIndex() < 0 && state.saved.length < MAX_SAVED) state.saved.push(currentProg());
+        refresh();
+        break;
+      case 'saved-open':
+        if (loadSaved(Number(v))) { go('jam'); onProgChange(); }
+        break;
+      case 'saved-del':
+        if (window.confirm(`Delete “${progName(state.saved[Number(v)])}” from your saved progressions?`)) {
+          state.saved.splice(Number(v), 1);
+          refresh();
+        }
+        break;
+      case 'beat': setBeat(!beatAt); break;
+      case 'beat-bpm':
+        state.tempo[state.genreId] = Beat.clamp(bpm() + Number(v));
+        if (beatAt) beatAt = performance.now(); // start the bar again at the new speed
+        paintBeatCtl();
+        renderProgression();
+        save();
+        break;
       case 'jam-custom':
         state.progIndex = 'custom';
         go('jam');
@@ -1030,7 +1125,12 @@
 
   document.addEventListener('change', e => {
     const id = e.target.id;
-    if (id === 'progSel') { state.progIndex = e.target.value === 'custom' ? 'custom' : Number(e.target.value); onProgChange(); }
+    if (id === 'progSel') {
+      const val = e.target.value;
+      if (val.startsWith('saved:')) { if (!loadSaved(Number(val.slice(6)))) { renderSettings(); return; } }
+      else state.progIndex = val === 'custom' ? 'custom' : Number(val);
+      onProgChange();
+    }
     else if (id === 'scaleSel') { state.scaleId = e.target.value; clampBox(); refresh(); }
     else if (id === 'easy') { state.easy = e.target.checked; refresh(); }
   });

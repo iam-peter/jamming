@@ -7,7 +7,8 @@ explained without music theory.
 
 - **Jam** – pick a style (blues, rock, pop, jazz, funk …) and a key, step
   through the chord progression, see which notes fit on the fretboard.
-  Strumming and picking patterns for every style, a hint when a **capo**
+  Strumming and picking patterns for every style, with a silent light that
+  walks through them at the style's tempo, a hint when a **capo**
   would turn the chords into easy open shapes, and **Check my chord**:
   strum and the app tells you, string by string, what to fix.
   **Play along** shows the current and next chord big and moves on when it
@@ -27,9 +28,10 @@ explained without music theory.
   names a note and a string, listens, and says how many frets up or down
   you are.
 - **Tuner** – listens through the microphone and tells you whether each
-  string is too low, too high or in tune.
+  string is too low, too high or in tune. Standard tuning, Drop D, half
+  step down, DADGAD, Open G and Open D.
 - **Learn** – the theory in plain words, and the circle of fifths with a
-  builder for your own progressions. The **Chord Map** (a Tonnetz) lays all
+  builder for your own progressions, which you can save and open again. The **Chord Map** (a Tonnetz) lays all
   major and minor chords out as triangles: neighbours share two notes, so you
   can walk a progression one smooth step at a time, see what stays and what
   moves between chords, get ideas for the next chord, or let “Surprise me”

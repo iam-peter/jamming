@@ -370,11 +370,17 @@
           <button class="btn" data-act="step" data-v="1" aria-label="Next chord">Next ›</button>
         </div>
       </div>
-      <div class="now-chord" style="--c:${c.color}">${c.name}</div>
-      <div class="now-role"><b>${T.prettyRoman(c.roman)}</b> · ${T.ROLE[c.deg]}</div>
-      <div class="now-mood">${T.CHORD_TYPES[c.type].name} – ${T.CHORD_TYPES[c.type].mood.toLowerCase()}</div>
-      <div class="now-diagram">${Chords.diagram(v, c.root)}</div>
-      <div class="cd-foot big">${voiceNav(c.root, c.type)}</div>
+      <div class="now-main">
+        <div class="now-info">
+          <div class="now-chord" style="--c:${c.color}">${c.name}</div>
+          <div class="now-role"><b>${T.prettyRoman(c.roman)}</b> · ${T.ROLE[c.deg]}</div>
+          <div class="now-mood">${T.CHORD_TYPES[c.type].name} – ${T.CHORD_TYPES[c.type].mood.toLowerCase()}</div>
+        </div>
+        <div class="now-fig">
+          <div class="now-diagram">${Chords.diagram(v, c.root)}</div>
+          <div class="cd-foot big">${voiceNav(c.root, c.type)}</div>
+        </div>
+      </div>
       <div class="ear" id="ear"></div>
       <div class="now-tools"><button class="btn" data-act="coach"><svg class="ic"><use href="#i-videocam"/></svg>Camera coach</button></div>
       <div class="now-notes"><span class="mini-l">Notes in this chord</span><div class="note-chips">${notes}</div></div>

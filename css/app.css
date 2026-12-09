@@ -280,3 +280,112 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 .coach-say.thinking { opacity: .7; font-style: italic; }
 .voice-progress { margin-top: .4rem; font-weight: 500; }
 #voice-setting .check { margin-top: .5rem; }
+
+/* Jam chord card: the chord's name and info, then its diagram (side by side when sideways) */
+.now-main, .now-info, .now-fig { display: flex; flex-direction: column; gap: .45rem; }
+
+/* =====================================================================
+   Phones held sideways: wide but only ~400 px tall.
+   A smaller base size, a slimmer top bar, and the busy pages laid out in
+   columns so the chord you play, the next one and the buttons fit on one
+   screen without scrolling. Portrait, tablets and desktop are unaffected.
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 540px) {
+  html { --h: 14.5px; }
+  .appbar-row { height: 48px; }
+  .appbar-title { font-size: 19px; }
+  .icon-btn { width: 44px; height: 44px; }
+  /* the rail: closer together so all five sections fit the short screen */
+  .nav { padding-top: calc(56px + env(safe-area-inset-top, 0px)); gap: 4px; }
+  .nav-item { gap: 2px; }
+  .nav-ind { height: 30px; }
+  .subtabs button { height: 40px; }
+  main { padding-top: .6rem; }
+  /* the fretboard fits the width instead of scrolling sideways */
+  .fb-svg { min-width: 0; }
+
+  /* --- Jam: chord card and progression next to each other --- */
+  #view-jam .jam-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: .8rem; }
+  #view-jam .panel { padding: .9rem 1rem; }
+  #view-jam .now-main { flex-direction: row; align-items: flex-start; gap: .8rem; }
+  #view-jam .now-info { flex: 1; min-width: 0; }
+  #view-jam .now-chord { font-size: clamp(2.8rem, 7vw, 4.4rem); }
+  #view-jam .now-fig { flex: 0 0 auto; width: min(13rem, 45%); }
+  #view-jam .now-diagram { margin-top: 0; }
+  #view-jam .now-diagram .cd { max-width: 100%; }
+  #view-jam .cd-foot.big { gap: .4rem; white-space: nowrap; }
+  #view-jam .cd-foot.big button { width: 2.2rem; }
+  #view-jam .bar { min-height: 4.4rem; }
+  #view-jam .bar-chord { padding-top: .9rem; }
+  #view-jam .bar-chord b { font-size: 1.5rem; }
+  #view-jam .genres { padding-bottom: .5rem; }
+  /* settings: the keys on the left (2 rows of 6), the choices stacked on the right */
+  #view-jam .settings {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1.4rem; align-items: end;
+  }
+  #view-jam .settings > .key-field { grid-row: 1 / span 3; align-self: start; }
+  #view-jam .settings .keys { max-width: calc(6 * 3.4rem + 5 * .25rem); }
+  #view-jam .key { padding: .4rem .5rem; font-size: 1.1rem; }
+  #view-jam .settings select { min-width: 0; width: 100%; padding: .45rem .7rem; }
+  #view-jam .settings .check { padding-bottom: 0; }
+  #view-jam .genre { padding: .55rem .85rem; }
+
+  /* --- Play along: now on the left; next, status and buttons on the right --- */
+  #play {
+    display: grid; max-width: none; gap: .6rem .9rem; align-items: start;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas: "now sub" "now next" "now status" "now controls" "strip strip" "help help";
+  }
+  .pl-stage { display: contents; }
+  .pl-sub { grid-area: sub; }
+  .pl-now {
+    grid-area: now; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr; column-gap: 1rem; align-content: start;
+  }
+  .pl-now > :not(.pl-diagram) { grid-column: 1; }
+  .pl-now .tag, .pl-next .tag { justify-self: start; }
+  .pl-now .pl-name { font-size: clamp(3rem, 9vw, 5rem); }
+  .pl-now .pl-diagram { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+  /* the diagram as tall as the screen allows */
+  .pl-now .pl-diagram .cd { width: auto; max-width: none; height: min(17rem, calc(100dvh - 7.5rem)); }
+  .pl-next {
+    grid-area: next; margin-top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .8rem; padding: .6rem .8rem; align-content: start;
+  }
+  .pl-next > :not(.pl-diagram) { grid-column: 1; }
+  .pl-next .pl-name { font-size: 2.2rem; margin-top: .2rem; }
+  .pl-next .pl-diagram { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+  .pl-next .pl-diagram .cd { width: auto; max-width: none; height: 6.5rem; }
+  .pl-status { grid-area: status; font-size: 1rem; padding: .6rem .8rem; min-height: 0; }
+  .pl-controls { grid-area: controls; justify-content: flex-start; flex-wrap: wrap; gap: .45rem; }
+  .pl-controls .btn { min-height: 2.6rem; }
+  .pl-strip { grid-area: strip; }
+  .pl-help { grid-area: help; }
+
+  /* --- Camera coach: the picture on the left, everything else beside it --- */
+  #coach {
+    display: grid; max-width: none; gap: .6rem .9rem; align-items: start;
+    /* wide enough for the picture, but never taller than the screen (4:3 camera) */
+    grid-template-columns: min(62%, calc((100dvh - 5.5rem) * 4 / 3)) minmax(0, 1fr);
+    grid-template-areas: "stage head" "stage controls" "stage feedback" "stage sound" "setup setup";
+  }
+  .cc-head { grid-area: head; justify-content: flex-start; }
+  .cc-chord { font-size: 2rem; }
+  .cc-stage { grid-area: stage; min-height: 9rem; }
+  .cc-controls { grid-area: controls; justify-content: flex-start; }
+  .cc-feedback { grid-area: feedback; font-size: 1rem; }
+  .cc-sound { grid-area: sound; margin: 0; }
+  .cc-setup { grid-area: setup; }
+
+  /* --- Tuner: note and meter on the left, strings on the right --- */
+  #tuner {
+    max-width: none; display: grid; gap: 0 .9rem; align-items: start;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  #tuner > .tn-card { grid-row: 1 / span 2; }
+  #tuner > :nth-child(3) { grid-column: 1 / -1; }   /* tips: full width below */
+  .tn-card { padding: 1rem; gap: .6rem; }
+  .tn-strings { grid-template-columns: repeat(4, 1fr); }
+  .tn-note { min-height: 0; }
+  .tn-note b { font-size: 3.6rem; }
+}

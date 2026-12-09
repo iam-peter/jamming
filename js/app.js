@@ -21,6 +21,7 @@
     settings: { nav: null, title: 'Settings' },
     play: { nav: null, title: 'Play along' },
     drill: { nav: null, title: 'Chord changes' },
+    notes: { nav: null, title: 'Find the note' },
     coach: { nav: null, title: 'Camera coach' },
   };
 
@@ -94,7 +95,7 @@
     const chords = parsed.chords.map(c => {
       const type = state.easy ? T.simplify(c.type) : c.type;
       const root = T.mod(state.key + c.deg);
-      return { ...c, type, root, name: T.chordName(root, type, flats), color: T.DEGREE_COLOR[c.deg],
+      return { ...c, type, root, name: T.chordName(root, type, flats), names: T.chordSpelling(root, type, flats), color: T.DEGREE_COLOR[c.deg],
         pcs: T.chordPcs(root, type), frets: voicingFor(root, type).frets };
     });
     return { def: p, minor, flats, chords, bars: parsed.bars, scales: p.scales || g.scales };
@@ -248,6 +249,13 @@
       </div>
 
       <div class="panel pr-card">
+        <h2>Find the note <small>ten notes</small></h2>
+        <p>The app names a note and a string, you play it. Learn where the notes are on the neck – one string at a time.</p>
+        ${Log.notesBest() ? `<p class="muted">Fastest round: ${Math.floor(Log.notesBest() / 60)}:${String(Math.floor(Log.notesBest() % 60)).padStart(2, '0')}</p>` : ''}
+        <div class="btn-row"><button class="btn pl-open" data-act="view" data-v="notes"><svg class="ic"><use href="#i-play_arrow"/></svg>Start</button></div>
+      </div>
+
+      <div class="panel pr-card">
         <h2>Play along <small>${R.def.name} · ${keyName()}</small></h2>
         <p>The whole progression on one big screen. It moves on when it hears you change chords – no fixed speed.</p>
         <div class="btn-row"><button class="btn pl-open" data-act="play-along"><svg class="ic"><use href="#i-play_arrow"/></svg>Play along</button></div>
@@ -358,6 +366,7 @@
     if (typeof Check !== 'undefined') Check.setActive(state.view === 'jam');
     if (typeof Play !== 'undefined') Play.setActive(state.view === 'play');
     if (typeof Drill !== 'undefined') Drill.setActive(state.view === 'drill');
+    if (typeof Notes !== 'undefined') Notes.setActive(state.view === 'notes');
     if (typeof Coach !== 'undefined') Coach.setActive(state.view === 'coach');
     if (state.view === 'settings' && typeof Teacher !== 'undefined') Teacher.renderSettings($('#voice-setting'));
   }
@@ -443,7 +452,7 @@
     const scalePcs = T.SCALES[state.scaleId].iv.map(i => T.mod(state.key + i));
     const notes = T.CHORD_TYPES[c.type].iv.map(i => {
       const pc = T.mod(c.root + i);
-      return `<span class="note-chip ${i === 0 ? 'croot' : scalePcs.includes(pc) ? '' : 'outside'}">${T.niceNote(pc, R.flats)}<small>${T.INTERVAL[T.mod(i)]}</small></span>`;
+      return `<span class="note-chip ${i === 0 ? 'croot' : scalePcs.includes(pc) ? '' : 'outside'}">${c.names[pc]}<small>${T.INTERVAL[T.mod(i)]}</small></span>`;
     }).join('');
     $('#now').innerHTML = `
       <div class="now-top">
@@ -515,6 +524,27 @@
       <h3>The chords you need</h3>
       <div class="chord-row">${unique.map(([c, i]) => chordCard(c.root, c.type, R.flats, c.color, `<div class="cd-mood">${T.prettyRoman(c.roman)} · ${T.ROLE[c.deg]}</div>`, i)).join('')}</div>
       <p class="muted small">‹ › shows other ways to play a chord. Orange dots = root note. Hard chord? Tick “Easy chords” above.</p>`;
+  }
+
+  /** Would a capo turn these chords into easier shapes? Shown only when it would. */
+  function renderCapo() {
+    const el = $('#capo'), unique = [];
+    R.chords.forEach(c => { if (!unique.some(o => o.root === c.root && o.type === c.type)) unique.push(c); });
+    const best = Capo.suggest(unique);
+    el.hidden = !best;
+    if (!best) return;
+    const rows = unique.map((c, i) => {
+      const sh = best.shapes[i], same = Capo.isEasy(sh);
+      return `<div class="capo-row"><b style="color:${c.color}">${c.name}</b><span class="muted">play as</span>
+        <b>${T.chordName(sh.root, sh.type, T.useFlats(sh.root, sh.type.startsWith('m') && !sh.type.startsWith('maj')))}</b>${same ? '<span class="capo-easy">easy</span>' : ''}</div>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="panel-head"><h2>Easier with a capo <small>fret ${best.fret}</small></h2></div>
+      <p>Clamp a capo on <b>fret ${best.fret}</b> and finger these shapes instead – it sounds the same, but
+        ${best.easy} of ${best.total} chords become plain open chords${best.easyNow ? ` (without a capo: ${best.easyNow})` : ''}.
+        Count the frets of a shape from the capo, as if it were the nut.</p>
+      <div class="capo-list">${rows}</div>
+      <p class="muted small">The diagrams, Check my chord and the camera coach still show the shapes without a capo.</p>`;
   }
 
   function renderLead() {
@@ -892,7 +922,7 @@
 
   function renderAll() {
     renderNav();
-    renderGenres(); renderSettings(); renderNow(); renderProgression(); renderFB(); renderRhythm(); renderPicking(); renderLead();
+    renderGenres(); renderSettings(); renderNow(); renderProgression(); renderFB(); renderRhythm(); renderCapo(); renderPicking(); renderLead();
     renderTabsView();
     renderLibrary();
     renderCircle(); renderFamily(); renderBuilder();
@@ -1046,6 +1076,7 @@
   // The play-along moves through the progression: keep the Jam page on the same chord
   Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });
   Drill.init();
+  Notes.init();
   Coach.init({ onStep: d => { selectChord(selIdx() + d); Coach.load(coachData()); } });
   // The coach's voice: find out whether Gemini Nano is on this phone, and load it early
   Teacher.initSettings($('#voice-setting'));

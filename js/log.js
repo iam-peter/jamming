@@ -10,7 +10,7 @@ const Log = (() => {
   const KEEP = 30;      // drill results kept per chord pair
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-  const blank = () => ({ days: {}, drills: {}, chords: {} });
+  const blank = () => ({ days: {}, drills: {}, chords: {}, notes: {} });
   let data = blank();
 
   /* ---------------- plain calculations (also used by the tests) ---------------- */
@@ -70,6 +70,19 @@ const Log = (() => {
     return { best: Math.max(before, n), before, isBest: n > before };
   }
 
+  /** A finished "find the note" round: seconds for ten notes, less is better. Returns { best, before, isBest }. */
+  function addNotes(key, secs, now = new Date()) {
+    const list = (data.notes[key] ||= []);
+    const before = list.length ? Math.min(...list.map(r => r.secs)) : 0;
+    list.push({ t: now.getTime(), secs });
+    if (list.length > KEEP) list.splice(0, list.length - KEEP);
+    save();
+    return { best: before ? Math.min(before, secs) : secs, before, isBest: !before || secs < before };
+  }
+  const notes = key => { const list = data.notes[key] || []; return { best: list.length ? Math.min(...list.map(r => r.secs)) : 0, list }; };
+  /** The fastest round over every choice of strings, 0 = none yet. */
+  const notesBest = () => Math.min(...Object.values(data.notes).flatMap(l => l.map(r => r.secs)), Infinity) % Infinity || 0;
+
   /** A strum heard by "Check my chord": did every string ring? */
   function addChord(name, clean, now = new Date()) {
     const c = (data.chords[name] ||= { clean: 0, tries: 0 });
@@ -109,5 +122,5 @@ const Log = (() => {
   const chords = () => Object.entries(data.chords).map(([name, c]) => ({ name, ...c })).sort((x, y) => y.last - x.last);
 
   load();
-  return { addTime, addDrill, addChord, listening, summary, drill, drills, chords, streak, week, dayKey, pairKey, DAY_MIN };
+  return { addTime, addDrill, addChord, addNotes, notes, notesBest, listening, summary, drill, drills, chords, streak, week, dayKey, pairKey, DAY_MIN };
 })();

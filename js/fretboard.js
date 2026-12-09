@@ -125,9 +125,11 @@ const Fretboard = (() => {
         }
         if (box && !box.set.has(si + ':' + f)) cls += ' n-dim';
         const ref = o.mode === 'chord' ? o.chord.root : o.key;
-        const label = o.labels === 'names' ? T.niceNote(pc, o.flats)
+        // a chord note outside the scale is written the chord's way (C♯ in an A chord, not D♭)
+        const name = (o.mode === 'chord' || !inScale) && o.chord?.names?.[pc] || T.niceNote(pc, o.flats);
+        const label = o.labels === 'names' ? name
           : o.labels === 'intervals' ? T.INTERVAL[T.mod(pc - ref)] : '';
-        s += `<g class="${cls}"><title>${T.niceNote(pc, o.flats)} – ${title}</title>` +
+        s += `<g class="${cls}"><title>${name} – ${title}</title>` +
           `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${R.toFixed(1)}"/>` +
           (label ? `<text x="${cx.toFixed(1)}" y="${cy + R * 0.33}" text-anchor="middle" style="font-size:${(R * 0.88).toFixed(1)}px">${label}</text>` : '') + '</g>';
       }

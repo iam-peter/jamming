@@ -73,6 +73,24 @@ const T = (() => {
     add9: '', '7sus4': 'sus4', m7b5: 'dim', dim7: 'dim', sus2: '', aug: '' };
   const simplify = type => (type in SIMPLE ? SIMPLE[type] : type);
 
+  /* A chord's notes are written from its root: the third of A is C♯ (two letters up
+     from A), never D♭ – whatever the key prefers. Spellings a beginner would trip
+     over (E♯, C♭, double sharps) fall back to the plain name. */
+  const LETTERS = 'CDEFGAB', LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+  const IV_STEP = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6]; // how many letters above the root each step is written
+  /** { pitch class: name } for every note of the chord. `flats` decides only how the root is written. */
+  function chordSpelling(root, type, flats) {
+    const out = {}, rootL = LETTERS.indexOf(noteName(root, flats)[0]);
+    for (const iv of CHORD_TYPES[type].iv) {
+      const pc = mod(root + iv), l = (rootL + IV_STEP[mod(iv)]) % 7;
+      const acc = mod(pc - LETTER_PC[l] + 6) - 6;
+      const name = LETTERS[l] + (acc === 1 ? '#' : acc === -1 ? 'b' : '');
+      const odd = Math.abs(acc) > 1 || ['E#', 'B#', 'Cb', 'Fb'].includes(name);
+      out[pc] = odd ? niceNote(pc, flats) : pretty(name);
+    }
+    return out;
+  }
+
   const chordName = (root, type, flats) => niceNote(root, flats) + (TYPE_SYMBOL[type] ?? type);
   const chordPcs = (root, type) => CHORD_TYPES[type].iv.map(i => mod(root + i));
 
@@ -509,7 +527,7 @@ const T = (() => {
   return {
     SHARP, FLAT, OPEN, STRING_NAMES, INTERVAL, DEGREE_COLOR, ROLE, CHORD_TYPES, TYPE_ORDER, SCALES, GENRES, FAMILY, FAMOUS,
     PICKING, GENRE_PICK,
-    mod, useFlats, pretty, noteName, niceNote, chordName, chordPcs, simplify, parseRoman, prettyRoman,
+    mod, useFlats, pretty, noteName, niceNote, chordName, chordSpelling, chordPcs, simplify, parseRoman, prettyRoman,
     parseProgression, parseLick,
   };
 })();

@@ -7,7 +7,8 @@ explained without music theory.
 
 - **Jam** – pick a style (blues, rock, pop, jazz, funk …) and a key, step
   through the chord progression, see which notes fit on the fretboard.
-  Strumming and picking patterns for every style, and **Check my chord**:
+  Strumming and picking patterns for every style, a hint when a **capo**
+  would turn the chords into easy open shapes, and **Check my chord**:
   strum and the app tells you, string by string, what to fix.
   **Play along** shows the current and next chord big and moves on when it
   hears you change chords – no fixed tempo. The **Camera coach** finds and follows
@@ -22,7 +23,9 @@ explained without music theory.
 - **Practice** – how many days in a row and how many minutes you played
   (counted while the app listens; kept on the device only), and **Chord
   changes**: switch between two chords for one minute while the app counts
-  the changes and remembers your best for every pair.
+  the changes and remembers your best for every pair. **Find the note**
+  names a note and a string, listens, and says how many frets up or down
+  you are.
 - **Tuner** – listens through the microphone and tells you whether each
   string is too low, too high or in tune.
 - **Learn** – the theory in plain words, and the circle of fifths with a

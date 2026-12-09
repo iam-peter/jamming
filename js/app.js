@@ -314,6 +314,8 @@
         <p class="muted small">Time counts while the app is listening to you. A day joins the row from one minute.</p>
       </div>
 
+      <div class="panel pr-card rt-card" id="routine-card"></div>
+
       <div class="panel pr-card">
         <h2>Chord changes <small>one minute</small></h2>
         <p>Switch between two chords as often as you can. The app counts for you – the best exercise for getting through a song without stopping.</p>
@@ -348,6 +350,23 @@
           `<div class="pr-row"><b>${c.name}</b><span>${c.clean ? `rang clean <b>${c.clean}</b>×` : 'not clean yet'}</span><span class="muted">${c.tries} strum${c.tries === 1 ? '' : 's'}</span></div>`).join('')}</div>`
           : '<p class="muted">Nothing yet. Open a chord on Jam, tap <b>Check my chord</b> and strum – every chord you try is listed here.</p>'}
       </div>`;
+    Routine.mount($('#routine-card'));
+  }
+
+  /** Opens the page a routine step is practised on. */
+  function openStep(id) {
+    switch (id) {
+      case 'tuner': go('tuner'); break;
+      case 'drill': Drill.load(drillData()); go('drill'); break;
+      case 'notes': go('notes'); break;
+      case 'play': Play.load(playData(), selIdx()); go('play'); break;
+      case 'check': state.jamTab = 'chord'; renderNav(); go('jam'); break;
+      case 'strum': state.jamTab = 'rhythm'; renderNav(); go('jam'); break;
+      case 'solo': state.jamTab = 'fretboard'; renderNav(); go('jam'); break;
+      default: break;
+    }
+    window.scrollTo({ top: 0 });
+    save();
   }
 
   /* ---------------- camera coach ---------------- */
@@ -1249,6 +1268,7 @@
   // The play-along moves through the progression: keep the Jam page on the same chord
   Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });
   Drill.init();
+  Routine.init({ open: openStep, done: () => go('practice') });
   Notes.init();
   Coach.init({ onStep: d => { selectChord(selIdx() + d); Coach.load(coachData()); } });
   // The coach's voice: find out whether Gemini Nano is on this phone, and load it early

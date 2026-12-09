@@ -437,6 +437,48 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 [data-theme="light"] .strum-cell.stab .sym, [data-theme="light"] .stab { color: #c2267e; }
 [data-theme="light"] .strum-cell.pm .sym, [data-theme="light"] .pm { color: #6d3fe0; }
 
+/* ---------- my routine ---------- */
+.rt-steps { list-style: none; margin: .5rem 0; padding: 0; counter-reset: rt; max-width: 30rem; }
+.rt-steps li { counter-increment: rt; display: flex; align-items: baseline; gap: .7rem; padding: .4rem 0; border-bottom: 1px solid var(--md-outline-variant); font-size: 1.05rem; }
+.rt-steps li::before { content: counter(rt); width: 1.6rem; height: 1.6rem; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center;
+  background: var(--md-surface-container-highest); font-size: .85rem; font-weight: 700; }
+.rt-steps li b { flex: 1; font-weight: 500; }
+.rt-steps li span { color: var(--muted); }
+.rt-steps li.on::before { background: var(--md-primary); color: var(--md-on-primary); }
+.rt-steps li.on b { color: var(--md-primary); font-weight: 700; }
+.rt-steps li.past { opacity: .55; }
+.rt-steps li.past::before { content: '✓'; }
+.rt-edit { margin: .5rem 0; }
+.rt-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--md-outline-variant); }
+.rt-row .check { flex: 1; min-width: 0; padding: 0; }
+.rt-row.off .check span, .rt-row.off .rt-mins { opacity: .5; }
+.rt-mins { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.rt-mins b { font-size: 1.2rem; min-width: 1.4rem; text-align: right; }
+.rt-mins .btn { min-width: 2.4rem; padding: .3rem .6rem; }
+
+/* The session bar: above the navigation bar on a phone, at the bottom everywhere else */
+.rt-bar {
+  position: fixed; left: 8px; right: 8px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 45;
+  display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 16px; border-radius: 16px;
+  background: var(--md-primary-container); color: var(--md-on-primary-container);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35); font-size: 15px;
+}
+body.subpage .rt-bar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+.rt-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.rt-bar-text small { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-bar-text b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-time { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rt-bar .icon-btn { width: 40px; height: 40px; color: inherit; font-size: 20px; flex: 0 0 auto; }
+.rt-bar .btn { font-size: 15px; padding: 8px 14px; white-space: nowrap; }
+.rt-bar.paused .rt-time { opacity: .5; }
+.rt-bar.due { background: var(--md-primary); color: var(--md-on-primary); }
+.rt-bar.due .btn.primary { background: var(--md-on-primary); color: var(--md-primary); }
+/* room at the end of the page, so the bar never covers the last button */
+body.has-session main { padding-bottom: 84px; }
+@media (min-width: 600px) {
+  .rt-bar { left: auto; right: 16px; bottom: 16px; width: min(30rem, calc(100vw - 112px)); }
+}
+
 /* four tabs under Learn: let the labels shrink on a narrow phone */
 @media (max-width: 420px) { .subtabs button { font-size: 13px; padding: 0 2px; } }
 

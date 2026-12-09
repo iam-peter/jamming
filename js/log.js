@@ -10,7 +10,7 @@ const Log = (() => {
   const KEEP = 30;      // drill results kept per chord pair
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-  const blank = () => ({ days: {}, drills: {}, chords: {}, notes: {} });
+  const blank = () => ({ days: {}, drills: {}, chords: {}, notes: {}, sessions: [] });
   let data = blank();
 
   /* ---------------- plain calculations (also used by the tests) ---------------- */
@@ -83,6 +83,18 @@ const Log = (() => {
   /** The fastest round over every choice of strings, 0 = none yet. */
   const notesBest = () => Math.min(...Object.values(data.notes).flatMap(l => l.map(r => r.secs)), Infinity) % Infinity || 0;
 
+  /** A routine played to the end. */
+  function addSession(mins, now = new Date()) {
+    data.sessions.push({ t: now.getTime(), mins });
+    if (data.sessions.length > 400) data.sessions.splice(0, data.sessions.length - 400);
+    save();
+  }
+  /** { count, today } – how many routines were finished, and whether one was today. */
+  const sessions = (now = new Date()) => ({
+    count: data.sessions.length,
+    today: data.sessions.some(x => dayKey(new Date(x.t)) === dayKey(now)),
+  });
+
   /** A strum heard by "Check my chord": did every string ring? */
   function addChord(name, clean, now = new Date()) {
     const c = (data.chords[name] ||= { clean: 0, tries: 0 });
@@ -122,5 +134,5 @@ const Log = (() => {
   const chords = () => Object.entries(data.chords).map(([name, c]) => ({ name, ...c })).sort((x, y) => y.last - x.last);
 
   load();
-  return { addTime, addDrill, addChord, addNotes, notes, notesBest, listening, summary, drill, drills, chords, streak, week, dayKey, pairKey, DAY_MIN };
+  return { addTime, addDrill, addChord, addNotes, notes, notesBest, addSession, sessions, listening, summary, drill, drills, chords, streak, week, dayKey, pairKey, DAY_MIN };
 })();

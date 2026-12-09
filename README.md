@@ -22,7 +22,10 @@ explained without music theory.
 - **Tabs & Licks** – the progression (strummed or picked), scale boxes and
   licks as guitar tab.
 - **Practice** – how many days in a row and how many minutes you played
-  (counted while the app listens; kept on the device only), and **Chord
+  (counted while the app listens; kept on the device only). **My routine**
+  is a list of timed steps – tune up, chord changes, strumming, play
+  along, solo – that a session walks through, with a timer bar that stays
+  on every page. **Chord
   changes**: switch between two chords for one minute while the app counts
   the changes and remembers your best for every pair. **Find the note**
   names a note and a string, listens, and says how many frets up or down

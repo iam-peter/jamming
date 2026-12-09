@@ -12,18 +12,23 @@
   const PAGES = {
     jam: { nav: 'jam', title: 'Jam' },
     tabs: { nav: 'tabs', title: 'Tabs & Licks' },
-    chords: { nav: 'chords', title: 'All Chords' },
+    practice: { nav: 'practice', title: 'Practice' },
     tuner: { nav: 'tuner', title: 'Tuner' },
     learn: { nav: 'learn', title: 'Learn' },
     circle: { nav: 'learn', title: 'Learn' },
     explore: { nav: 'learn', title: 'Learn' },
+    chords: { nav: 'learn', title: 'Learn' },
     settings: { nav: null, title: 'Settings' },
     play: { nav: null, title: 'Play along' },
+    drill: { nav: null, title: 'Chord changes' },
     coach: { nav: null, title: 'Camera coach' },
   };
 
+  // Jam on a phone shows one of these parts at a time (wide screens show them all)
+  const JAM_TABS = ['chord', 'fretboard', 'rhythm', 'solo'];
+
   const DEFAULT = {
-    view: 'jam', learnPage: 'learn', genreId: 'blues', key: 9, progIndex: 0, scaleId: 'minorPent', easy: false, sel: 0,
+    view: 'jam', jamTab: 'chord', learnPage: 'learn', genreId: 'blues', key: 9, progIndex: 0, scaleId: 'minorPent', easy: false, sel: 0,
     fb: { mode: 'both', labels: 'names', box: 0, frets: 15 },
     pick: '', tabMode: 'strum', // picking pattern ('' = the one the style suggests), Tabs page: strum or pick
     voicing: {}, custom: { tokens: [], minor: false }, circleMinor: false,
@@ -55,6 +60,7 @@
     d.uiScale = Math.min(160, Math.max(60, Number(d.uiScale) || 100));
     if (!PAGES[d.view]?.nav) d.view = 'jam'; // pages on top (Settings, Play along) aren't reopened
     if (PAGES[d.learnPage]?.nav !== 'learn') d.learnPage = 'learn';
+    if (!JAM_TABS.includes(d.jamTab)) d.jamTab = 'chord';
     if (d.pick && !T.PICKING[d.pick]) d.pick = '';
     if (!['strum', 'pick'].includes(d.tabMode)) d.tabMode = 'strum';
     return d;
@@ -202,6 +208,65 @@
     return { sub: `${R.def.name} · ${keyName()}`, steps };
   }
 
+  /* ---------------- practice ---------------- */
+  /** The different chords of the progression, for the chord-change drill. */
+  function drillData() {
+    const chords = [];
+    R.chords.forEach(c => {
+      if (chords.some(o => o.name === c.name)) return;
+      const v = voicingFor(c.root, c.type);
+      const shapes = [v.frets, ...voicingList(c.root, c.type).slice(0, 3).map(x => x.frets)]
+        .filter((f, k, all) => all.findIndex(o => o.join() === f.join()) === k);
+      chords.push({ name: c.name, color: c.color, root: c.root, voicing: v, shapes });
+    });
+    return { sub: `${R.def.name} · ${keyName()}`, chords };
+  }
+
+  function renderPractice() {
+    const sum = Log.summary(), drills = Log.drills(), checked = Log.chords();
+    const top = Math.max(10, ...sum.week.map(d => d.mins));
+    const names = [...new Set(R.chords.map(c => c.name))];
+    $('#practice').innerHTML = `
+      <div class="panel pr-today">
+        <div class="pr-stats">
+          <div><b>${sum.streak}</b><small>day${sum.streak === 1 ? '' : 's'} in a row</small></div>
+          <div><b>${sum.today}</b><small>min today</small></div>
+          <div><b>${sum.total}</b><small>min in all</small></div>
+        </div>
+        <div class="pr-week" aria-label="Minutes played in the last seven days">${sum.week.map(d =>
+          `<div class="pr-day${d.today ? ' today' : ''}" title="${d.mins} min"><span class="pr-col"><i style="height:${Math.round(100 * d.mins / top)}%"></i></span><small>${d.label}</small></div>`).join('')}</div>
+        <p class="muted small">Time counts while the app is listening to you. A day joins the row from one minute.</p>
+      </div>
+
+      <div class="panel pr-card">
+        <h2>Chord changes <small>one minute</small></h2>
+        <p>Switch between two chords as often as you can. The app counts for you – the best exercise for getting through a song without stopping.</p>
+        <p class="muted">${names.length > 1 ? `From your jam: ${names.join(' · ')}` : 'Your jam has only one chord – pick another progression on the Jam page.'}</p>
+        <div class="btn-row"><button class="btn primary pl-open" data-act="drill"${names.length > 1 ? '' : ' disabled'}><svg class="ic"><use href="#i-play_arrow"/></svg>Start</button></div>
+        ${drills.length ? `<div class="pr-list">${drills.map(d =>
+          `<div class="pr-row"><b>${d.a} ↔ ${d.b}</b><span>best <b>${d.best}</b></span><span class="muted">last ${d.last} · ${d.times}×</span></div>`).join('')}</div>` : ''}
+      </div>
+
+      <div class="panel pr-card">
+        <h2>Play along <small>${R.def.name} · ${keyName()}</small></h2>
+        <p>The whole progression on one big screen. It moves on when it hears you change chords – no fixed speed.</p>
+        <div class="btn-row"><button class="btn pl-open" data-act="play-along"><svg class="ic"><use href="#i-play_arrow"/></svg>Play along</button></div>
+      </div>
+
+      <div class="panel pr-card">
+        <h2>Camera coach <small>${R.chords[selIdx()].name}</small></h2>
+        <p>Watches your fretting hand and says which finger to move.</p>
+        <div class="btn-row"><button class="btn pl-open" data-act="coach"><svg class="ic"><use href="#i-videocam"/></svg>Camera coach</button></div>
+      </div>
+
+      <div class="panel pr-card">
+        <h2>Chords you checked <small>with “Check my chord” on Jam</small></h2>
+        ${checked.length ? `<div class="pr-list">${checked.map(c =>
+          `<div class="pr-row"><b>${c.name}</b><span>${c.clean ? `rang clean <b>${c.clean}</b>×` : 'not clean yet'}</span><span class="muted">${c.tries} strum${c.tries === 1 ? '' : 's'}</span></div>`).join('')}</div>`
+          : '<p class="muted">Nothing yet. Open a chord on Jam, tap <b>Check my chord</b> and strum – every chord you try is listed here.</p>'}
+      </div>`;
+  }
+
   /* ---------------- camera coach ---------------- */
   function coachData() {
     const c = R.chords[selIdx()];
@@ -281,6 +346,9 @@
     $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + state.view));
     $$('#subtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === state.view)));
     $('#subtabs').hidden = page.nav !== 'learn';
+    $$('#jamtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === state.jamTab)));
+    $('#jamtabs').hidden = state.view !== 'jam';
+    $('#view-jam').dataset.tab = state.jamTab;
     $('#appbar-title').textContent = page.title;
     $('#back-btn').hidden = !onTop;
     $('#settings-btn').hidden = onTop;
@@ -289,6 +357,7 @@
     if (typeof Tuner !== 'undefined') Tuner.setActive(state.view === 'tuner');
     if (typeof Check !== 'undefined') Check.setActive(state.view === 'jam');
     if (typeof Play !== 'undefined') Play.setActive(state.view === 'play');
+    if (typeof Drill !== 'undefined') Drill.setActive(state.view === 'drill');
     if (typeof Coach !== 'undefined') Coach.setActive(state.view === 'coach');
     if (state.view === 'settings' && typeof Teacher !== 'undefined') Teacher.renderSettings($('#voice-setting'));
   }
@@ -301,6 +370,7 @@
   function show(view) {
     state.view = view;
     if (PAGES[view].nav === 'learn') state.learnPage = view;
+    if (view === 'practice') renderPractice(); // the log may have grown since it was drawn
     renderNav();
     if (PAGES[view].nav) save();
     window.scrollTo({ top: 0 });
@@ -332,6 +402,13 @@
   const onScroll = () => $('#appbar').classList.toggle('scrolled', window.scrollY > 4);
   window.addEventListener('scroll', onScroll, { passive: true });
 
+  function setJamTab(tab) {
+    state.jamTab = tab;
+    renderNav();
+    save();
+    window.scrollTo({ top: 0 });
+  }
+
   /* ---------------- render: jam ---------------- */
   function renderGenres() {
     $('#genres').innerHTML = T.GENRES.map(g =>
@@ -347,6 +424,10 @@
       (state.custom.tokens.length ? `<option value="custom"${state.progIndex === 'custom' ? ' selected' : ''}>★ My progression (${state.custom.tokens.length} bars)</option>` : '');
     const opt = k => `<option value="${k}"${k === state.scaleId ? ' selected' : ''}>${T.SCALES[k].name}</option>`;
     const others = Object.keys(T.SCALES).filter(k => !R.scales.includes(k));
+    // The whole setup in one line – all a phone shows until it is tapped
+    $('#setup-sum').innerHTML = `<span class="setup-dot" style="--c:${g.color}"></span>
+      <span class="setup-text"><b>${g.name} · ${keyName()}</b><small>${R.def.name} · ${T.SCALES[state.scaleId].name}</small></span>
+      <span class="setup-act"></span>`;
     $('#settings').innerHTML = `
       <div class="field key-field"><label>Key <span class="hint">= the home note</span></label><div class="keys">${keys}</div></div>
       <div class="field"><label for="progSel">Chord progression</label><select id="progSel">${progOpts}</select></div>
@@ -817,6 +898,7 @@
     renderCircle(); renderFamily(); renderBuilder();
     renderExplore();
     renderLearn();
+    renderPractice();
   }
 
   /* ---------------- events ---------------- */
@@ -843,7 +925,9 @@
       case 'tab-mode': state.tabMode = v; renderTabsView(); save(); break;
       case 'fb-mode': state.fb.mode = v; renderFB(); save(); break;
       case 'fb-labels': state.fb.labels = v; renderFB(); save(); break;
-      case 'fb-box': state.fb.box = Number(v); renderFB(); renderTabsView(); save(); break;
+      case 'jam-tab': setJamTab(v); break;
+      case 'jam-setup': el.setAttribute('aria-expanded', String($('#view-jam').classList.toggle('setup-open'))); break;
+      case 'fb-box': if (el.closest('#lead')) setJamTab('fretboard'); state.fb.box = Number(v); renderFB(); renderTabsView(); save(); break;
       case 'fb-frets': state.fb.frets = Number(v); renderFB(); save(); break;
       case 'lib-mode': state.lib.mode = v; renderLibrary(); save(); break;
       case 'lib-type': state.lib.type = v; renderLibrary(); save(); break;
@@ -909,6 +993,7 @@
       case 'ui-scale-reset': setScale(100); break;
       case 'play-along': Play.load(playData(), selIdx()); go('play'); break;
       case 'coach': Coach.load(coachData()); go('coach'); break;
+      case 'drill': Drill.load(drillData()); go('drill'); break;
       default: break;
     }
   });
@@ -960,10 +1045,16 @@
   $('#app-version').textContent = VERSION;
   // The play-along moves through the progression: keep the Jam page on the same chord
   Play.init({ onMove: ci => { state.sel = ci; renderSelection(); save(); } });
+  Drill.init();
   Coach.init({ onStep: d => { selectChord(selIdx() + d); Coach.load(coachData()); } });
   // The coach's voice: find out whether Gemini Nano is on this phone, and load it early
   Teacher.initSettings($('#voice-setting'));
   Teacher.refresh().then(() => Teacher.warmup());
+  // The "how to read this" boxes: folded away on a phone, always open on wide screens
+  const phone = window.matchMedia('(max-width: 599px)');
+  const foldIntros = () => $$('details.intro').forEach(d => { d.open = !phone.matches; });
+  phone.addEventListener('change', foldIntros);
+  foldIntros();
   initHistory();
   setScale(state.uiScale);
   refresh();

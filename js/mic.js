@@ -36,11 +36,13 @@ const Mic = (() => {
     analyser.smoothingTimeConstant = 0;
     ctx.createMediaStreamSource(stream).connect(analyser);
     onLost = lost;
+    if (typeof Log !== 'undefined') Log.listening(true); // the practice log counts this time
     return { ctx, analyser };
   }
 
   /** Stops listening and frees the microphone. */
   function close() {
+    if (stream && typeof Log !== 'undefined') Log.listening(false);
     stream?.getTracks().forEach(t => t.stop());
     ctx?.close();
     stream = ctx = analyser = null;

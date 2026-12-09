@@ -284,6 +284,58 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
 /* Jam chord card: the chord's name and info, then its diagram (side by side when sideways) */
 .now-main, .now-info, .now-fig { display: flex; flex-direction: column; gap: .45rem; }
 
+/* ---------- practice ---------- */
+.pr-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.pr-stats div, .dr-meter div { display: flex; flex-direction: column; }
+.pr-stats b, .dr-meter b { font-size: 2.6rem; font-weight: 800; line-height: 1.1; color: var(--md-primary); }
+.pr-stats small, .dr-meter small { color: var(--muted); font-size: .9rem; }
+.pr-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; margin: 1rem 0 .4rem; max-width: 30rem; }
+.pr-day { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
+.pr-col { width: 100%; height: 4.5rem; border-radius: 8px; background: var(--md-surface-container-high); display: flex; align-items: flex-end; overflow: hidden; }
+.pr-col i { display: block; width: 100%; background: var(--md-primary); border-radius: 8px 8px 0 0; min-height: 0; }
+.pr-day small { color: var(--muted); font-size: .8rem; }
+.pr-day.today small { color: var(--text); font-weight: 700; }
+.pr-today p, .pr-card p { margin: .3rem 0; }
+.pr-card h2 { margin: 0 0 .3rem; }
+.pr-card p { font-size: 1.05rem; max-width: 46rem; }
+.pr-list { margin-top: .8rem; border-top: 1px solid var(--md-outline-variant); }
+.pr-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; padding: .55rem 0; border-bottom: 1px solid var(--md-outline-variant); font-size: 1.05rem; }
+.pr-row > b { flex: 1; min-width: 6rem; font-size: 1.2rem; }
+
+/* ---------- chord changes ---------- */
+#drill, #practice { display: flex; flex-direction: column; gap: .75rem; }
+#practice .panel { margin-bottom: 0; }
+.dr-pairs { display: flex; flex-wrap: wrap; gap: .45rem; }
+.dr-pair {
+  display: flex; flex-direction: column; align-items: flex-start; padding: .4rem .8rem; border-radius: 10px;
+  border: 1px solid var(--md-outline); background: none; color: var(--text);
+}
+.dr-pair b { font-size: 1.1rem; }
+.dr-pair small { color: var(--muted); font-size: .8rem; }
+.dr-pair.active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.dr-pair:disabled { opacity: .5; }
+.dr-stage { display: grid; grid-template-columns: 1fr auto 1fr; gap: .4rem; align-items: center; }
+.dr-arrow { font-size: 1.6rem; color: var(--muted); }
+.dr-card {
+  background: var(--panel); border-radius: var(--radius); padding: .7rem; border-top: 5px solid var(--c);
+  opacity: .55; transition: opacity .15s, box-shadow .15s;
+}
+.dr-card.on { opacity: 1; box-shadow: 0 0 0 3px var(--c); }
+.dr-stage:not(:has(.on)) .dr-card { opacity: 1; }
+.dr-card .pl-name { font-size: clamp(2.4rem, 11vw, 4.5rem); margin-top: 0; }
+.dr-card .pl-diagram .cd { max-width: 16rem; }
+.dr-meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; text-align: center; }
+.dr-meter div { align-items: center; }
+#dr-count.bump { animation: dr-bump .25s ease; }
+@keyframes dr-bump { from { transform: scale(1.35); } to { transform: none; } }
+.dr-bar { height: .5rem; border-radius: 999px; background: var(--md-surface-container-high); overflow: hidden; }
+.dr-bar i { display: block; height: 100%; width: 0; background: var(--md-primary); }
+.dr-hist { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.dr-hist span:not(.mini-l) { font-size: 1.1rem; }
+.dr-hist span:last-child { font-weight: 700; color: var(--md-primary); }
+/* four tabs under Learn: let the labels shrink on a narrow phone */
+@media (max-width: 420px) { .subtabs button { font-size: 13px; padding: 0 2px; } }
+
 /* =====================================================================
    Phones held sideways: wide but only ~400 px tall.
    A smaller base size, a slimmer top bar, and the busy pages laid out in
@@ -388,4 +440,51 @@ pre.tab.bars .pk-bar.on { background: color-mix(in srgb, var(--accent) 18%, tran
   .tn-strings { grid-template-columns: repeat(4, 1fr); }
   .tn-note { min-height: 0; }
   .tn-note b { font-size: 3.6rem; }
+}
+
+/* =====================================================================
+   Phones held upright: the Jam page one part at a time.
+   The setup (style, key, progression, scale) folds into one line, and
+   tabs under the top bar switch between the chord, the fretboard, the
+   rhythm and the solo notes – so the chord to play is on the first
+   screen. Wide screens keep everything on one page.
+   ===================================================================== */
+.setup-sum, #jamtabs { display: none; }
+.intro summary { display: none; }
+@media (max-width: 599px) {
+  #jamtabs:not([hidden]) { display: flex; }
+  #view-jam[data-tab="chord"] [data-tab]:not([data-tab="chord"]),
+  #view-jam[data-tab="fretboard"] [data-tab]:not([data-tab="fretboard"]),
+  #view-jam[data-tab="rhythm"] [data-tab]:not([data-tab="rhythm"]),
+  #view-jam[data-tab="solo"] [data-tab]:not([data-tab="solo"]) { display: none; }
+}
+/* the one-line setup: also on a phone held sideways, where it would fill the whole screen */
+@media (max-width: 599px), (orientation: landscape) and (max-height: 540px) {
+  .setup-sum {
+    display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left;
+    background: var(--panel); border: 0; border-radius: var(--radius); padding: .6rem .9rem; margin-bottom: .75rem;
+    color: var(--text);
+  }
+  .setup-dot { flex: 0 0 auto; width: .8rem; height: 2.2rem; border-radius: 999px; background: var(--c); }
+  .setup-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .setup-text b { font-size: 1.15rem; }
+  .setup-text small { color: var(--muted); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .setup-act { flex: 0 0 auto; color: var(--md-primary); font-weight: 500; }
+  .setup-act::after { content: 'Change'; }
+  .setup-open .setup-act::after { content: 'Done'; }
+  #view-jam:not(.setup-open) .jam-setup { display: none; }
+}
+@media (max-width: 599px) {
+  /* the chord card: name and role side by side, so the diagram starts higher */
+  #view-jam .now-info { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: .1rem .8rem; }
+  #view-jam .now-chord { font-size: 3.4rem; margin-top: 0; }
+  #view-jam .now-role { flex: 1; min-width: 9rem; font-size: 1.05rem; }
+  #view-jam .now-mood { width: 100%; font-size: .95rem; }
+  #view-jam .now-diagram { margin-top: 0; }
+  #view-jam .now-diagram .cd { max-width: 17rem; }
+
+  /* "how to read this" boxes: closed until asked for */
+  .intro summary { display: list-item;font-weight: 500; color: var(--md-primary); cursor: pointer; }
+  .intro[open] summary { margin-bottom: .5rem; }
+  details.intro p { margin: 0; }
 }

@@ -19,7 +19,10 @@ explained without music theory.
   one or two friendly sentences – on the phone, from the measured facts only.
 - **Tabs & Licks** – the progression (strummed or picked), scale boxes and
   licks as guitar tab.
-- **All Chords** – every chord type in every key, with fingerings.
+- **Practice** – how many days in a row and how many minutes you played
+  (counted while the app listens; kept on the device only), and **Chord
+  changes**: switch between two chords for one minute while the app counts
+  the changes and remembers your best for every pair.
 - **Tuner** – listens through the microphone and tells you whether each
   string is too low, too high or in tune.
 - **Learn** – the theory in plain words, and the circle of fifths with a
@@ -27,7 +30,11 @@ explained without music theory.
   major and minor chords out as triangles: neighbours share two notes, so you
   can walk a progression one smooth step at a time, see what stays and what
   moves between chords, get ideas for the next chord, or let “Surprise me”
-  walk a path for you.
+  walk a path for you. **All Chords** lists every chord type in every key,
+  with fingerings.
+
+On a phone the Jam page shows one part at a time (Chord, Fretboard, Rhythm,
+Solo) and folds the setup into one line.
 
 It looks and works like an Android app (Material 3): a bottom navigation bar
 on phones, a side rail on wide screens, and a **Size** setting under ⚙ that

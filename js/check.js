@@ -113,7 +113,10 @@ const Check = (() => {
         onStrum: (buf, sampleRate) => {
           const r = Ear.analyse(buf, sampleRate, chord.frets, T.OPEN, chord.pcs);
           hearing = false;
-          if (r) { result = r; message = ''; ask(r); }
+          if (r) {
+            result = r; message = ''; ask(r);
+            Log.addChord(chord.name, !r.wrong.length && !r.strings.some(s => PROBLEMS.includes(s.state)));
+          }
           render();
         },
         onStop: () => { listening = hearing = false; render(); },
